@@ -1,0 +1,80 @@
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--page);
+}
+
+.card {
+  width: min(100%, 390px);
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: 28px 20px 24px;
+}
+
+.avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  margin-bottom: 12px;
+}
+
+.card h1 {
+  font-size: 22px;
+}
+
+.lead {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.label {
+  display: block;
+  margin: 20px 0 8px;
+  font-weight: 700;
+}
+
+.input {
+  width: 100%;
+  height: var(--hit);
+  border: 1px solid var(--input-line);
+  border-radius: var(--control-radius);
+  background: var(--input-bg);
+  padding: 0 14px;
+  font-size: var(--input);
+}
+
+.submit {
+  width: 100%;
+  min-height: var(--hit);
+  margin-top: 16px;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--cta-bg);
+  color: white;
+  font-weight: 700;
+  font-size: var(--input);
+}
+
+.submit:disabled {
+  opacity: 0.6;
+}
+
+.error {
+  margin-top: 12px;
+  color: var(--amber-ink);
+  background: var(--amber-fill);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.mock {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: var(--caption);
+}
