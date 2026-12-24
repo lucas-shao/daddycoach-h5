@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchReport } from '../../api/resources'
 import { addCalendarDays, formatSyncLabel, isIsoDate } from '../../api/dates'
@@ -31,15 +31,19 @@ export function ReportPage() {
   const navigate = useNavigate()
   const current = useSession()
   const businessDate = current.businessDate
-  const date = params.date && isIsoDate(params.date) ? params.date : businessDate
+  const rawDate = params.date
+  const invalidDate = Boolean(rawDate && !isIsoDate(rawDate))
+  const date = rawDate && isIsoDate(rawDate) ? rawDate : businessDate
   const [editorOpen, setEditorOpen] = useState(false)
-  const [mathOpen, setMathOpen] = useState(false)
-  const [englishOpen, setEnglishOpen] = useState(false)
+  const [openPanel, setOpenPanel] = useState<{ date: string; kind: 'math' | 'english' } | null>(null)
+  const historical = Boolean(date && businessDate && date !== businessDate)
+  const mathOpen = openPanel?.date === date && openPanel.kind === 'math'
+  const englishOpen = openPanel?.date === date && openPanel.kind === 'english'
 
   const reportQuery = useQuery({
     queryKey: ['report', session.epoch, date],
     queryFn: ({ signal }) => fetchReport(date!, signal),
-    enabled: Boolean(date),
+    enabled: Boolean(date) && !invalidDate,
   })
 
   const targetDate = current.tomorrow
@@ -50,11 +54,15 @@ export function ReportPage() {
     else navigate(`/report/${next}`)
   }
 
+  if (invalidDate) {
+    return <Navigate to="/report" replace />
+  }
+
   if (!date) {
     return <StatusScreen text="正在准备日报…" />
   }
 
-  if (reportQuery.isLoading) {
+  if (reportQuery.isLoading || (reportQuery.isFetching && !reportQuery.data)) {
     return (
       <Shell avatar={resolveDadAvatar(current.family)} syncedAt={null}>
         <StatusScreen text="正在加载日报…" />
@@ -82,20 +90,25 @@ export function ReportPage() {
   }
 
   const report = reportQuery.data
-  if (!report) {
+  if (!report || report.date !== date) {
     return (
       <Shell avatar={resolveDadAvatar(current.family)} syncedAt={null}>
-        <section className={styles.card}>
-          <h2>这一天还没有日报</h2>
-          <p>可以换一天看看，或稍后再来。</p>
-        </section>
+        <StatusScreen text="正在加载日报…" />
       </Shell>
     )
   }
 
+  const nextDisabled = Boolean(businessDate && date >= businessDate)
+  const noteTarget = report.tomorrow || targetDate
+
   return (
     <div className={styles.page}>
       <Shell avatar={resolveDadAvatar(current.family)} syncedAt={report.syncedAt}>
+        {historical ? (
+          <section className={styles.card}>
+            <p className={styles.muted}>正在查看历史日报，这一天的内容只读。留言仍写给明天的她。</p>
+          </section>
+        ) : null}
         {report.aiNotice ? (
           <section className={styles.card}>
             <p className={styles.muted}>{report.aiNotice}</p>
@@ -108,7 +121,12 @@ export function ReportPage() {
               <button type="button" aria-label="前一天" onClick={() => go(addCalendarDays(date, -1))}>
                 <IconChevronLeft />
               </button>
-              <button type="button" aria-label="后一天" onClick={() => go(addCalendarDays(date, 1))}>
+              <button
+                type="button"
+                aria-label="后一天"
+                disabled={nextDisabled}
+                onClick={() => go(addCalendarDays(date, 1))}
+              >
                 <IconChevronRight />
               </button>
             </span>
@@ -165,12 +183,16 @@ export function ReportPage() {
         )}
 
         <section className={styles.card}>
-          <h2>
-            本周计划
+          <button
+            className={styles.detailHead}
+            type="button"
+            onClick={() => navigate(`/report/${date}/week`)}
+          >
+            <h2>本周计划</h2>
             <small className={styles.end}>
               截至今天 {report.plan.weekDone}/{report.plan.weekTotal} 项 <IconChevronRight />
             </small>
-          </h2>
+          </button>
           <div className={styles.days}>
             {report.weekDays.map((day) => (
               <button
@@ -235,7 +257,11 @@ export function ReportPage() {
 
         {report.math ? (
           <section className={`${styles.card} ${styles.detail}`}>
-            <button className={styles.detailHead} type="button" onClick={() => setMathOpen((open) => !open)}>
+            <button
+              className={styles.detailHead}
+              type="button"
+              onClick={() => setOpenPanel((current) => (current?.date === date && current.kind === 'math' ? null : { date, kind: 'math' }))}
+            >
               <h2>
                 <IconMath /> 数学与今日挑战
               </h2>
@@ -251,13 +277,38 @@ export function ReportPage() {
               新攻克 {report.math.newlyMastered} 题
             </p>
             {report.math.masteredHint ? <p className={styles.greenText}>{report.math.masteredHint}</p> : null}
-            {mathOpen ? <p className={styles.line}>{report.math.detail}</p> : null}
+            {mathOpen ? (
+              <div className={styles.line}>
+                {report.math.detail ? <p>{report.math.detail}</p> : null}
+                {report.math.sessions.length === 0 ? (
+                  <p className={styles.muted}>今天还没有可查看的辅导记录。</p>
+                ) : (
+                  report.math.sessions.map((item) => (
+                    <button
+                      key={item.id}
+                      className={styles.sessionLink}
+                      type="button"
+                      onClick={() => navigate(`/report/${date}/math/${item.id}`)}
+                    >
+                      {item.title}
+                      <IconChevronRight />
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : null}
           </section>
         ) : null}
 
         {report.english ? (
           <section className={`${styles.card} ${styles.detail}`}>
-            <button className={styles.detailHead} type="button" onClick={() => setEnglishOpen((open) => !open)}>
+            <button
+              className={styles.detailHead}
+              type="button"
+              onClick={() =>
+                setOpenPanel((current) => (current?.date === date && current.kind === 'english' ? null : { date, kind: 'english' }))
+              }
+            >
               <h2>
                 <IconEnglish /> 英文跟读
               </h2>
@@ -280,7 +331,26 @@ export function ReportPage() {
                 '。'
               )}
             </p>
-            {englishOpen ? <p className={styles.line}>{report.english.detail}</p> : null}
+            {englishOpen ? (
+              <div className={styles.line}>
+                {report.english.detail ? <p>{report.english.detail}</p> : null}
+                {report.english.sessions.length === 0 ? (
+                  <p className={styles.muted}>今天还没有可查看的跟读记录。</p>
+                ) : (
+                  report.english.sessions.map((item) => (
+                    <button
+                      key={item.id}
+                      className={styles.sessionLink}
+                      type="button"
+                      onClick={() => navigate(`/report/${date}/english/${item.id}`)}
+                    >
+                      {item.title}
+                      <IconChevronRight />
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : null}
           </section>
         ) : null}
 
@@ -304,9 +374,9 @@ export function ReportPage() {
           </section>
         )}
       </Shell>
-      {targetDate ? (
+      {noteTarget ? (
         <NoteEditor
-          targetDate={targetDate}
+          targetDate={noteTarget}
           expanded={editorOpen}
           onExpandedChange={setEditorOpen}
           whisperEnabled={current.capabilities.dadNoteTranscriptionAvailable}

@@ -5,6 +5,9 @@ import { SessionGuard } from './SessionGuard'
 import { LoginPage } from '../features/auth/LoginPage'
 import { ReportPage } from '../features/report/ReportPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { WeekPlanPage } from '../features/week/WeekPlanPage'
+import { MathDetailPage } from '../features/math/MathDetailPage'
+import { EnglishDetailPage } from '../features/english/EnglishDetailPage'
 
 export function AppRoutes() {
   return (
@@ -15,6 +18,30 @@ export function AppRoutes() {
         element={
           <SessionGuard>
             <ReportPage />
+          </SessionGuard>
+        }
+      />
+      <Route
+        path="/report/:date/week"
+        element={
+          <SessionGuard>
+            <WeekPlanPage />
+          </SessionGuard>
+        }
+      />
+      <Route
+        path="/report/:date/math/:id"
+        element={
+          <SessionGuard>
+            <MathDetailPage />
+          </SessionGuard>
+        }
+      />
+      <Route
+        path="/report/:date/english/:id"
+        element={
+          <SessionGuard>
+            <EnglishDetailPage />
           </SessionGuard>
         }
       />

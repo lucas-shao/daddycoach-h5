@@ -136,3 +136,34 @@
   max-height: min(70dvh, 520px);
   overflow: auto;
 }
+
+.conflict {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--amber-fill);
+  color: var(--amber-ink);
+}
+
+.compare {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.compare article {
+  background: white;
+  border-radius: 10px;
+  padding: 8px 10px;
+  color: var(--ink);
+}
+
+.deleteNote {
+  width: 100%;
+  min-height: var(--hit);
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+  color: #b42318;
+  font-weight: 700;
+}

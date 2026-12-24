@@ -72,6 +72,7 @@ beforeEach(() => {
       disconnect(): void {}
     } as unknown as typeof ResizeObserver
   }
+  vi.stubEnv('VITE_API_MODE', 'mock')
   vi.stubEnv('VITE_USE_MOCK', 'true')
   vi.stubEnv('VITE_MOCK_PASSPHRASE', 'family-demo')
 })

@@ -1,7 +1,18 @@
 import { mockPassphrase } from '../mockMode'
 import { silentWavBlob, silentWavBytes } from './audio'
-import { MOCK_BUSINESS_DATE, MOCK_TOMORROW, buildMockReport, mockFamilySettings, toNoteDto } from './data'
-import type { DadNoteDto } from '../types'
+import {
+  MOCK_BUSINESS_DATE,
+  MOCK_TOMORROW,
+  buildMockReport,
+  buildMockWeeklyPlan,
+  mockDevices,
+  mockEnglishDetails,
+  mockFamilySettings,
+  mockMathDetails,
+  mockReminders,
+  toNoteDto,
+} from './data'
+import type { DadNoteDto, DeviceItem, EnglishReportDetail, JobDto } from '../types'
 
 type MockState = {
   authenticated: boolean
@@ -9,25 +20,59 @@ type MockState = {
   notes: Map<string, DadNoteDto>
   audio: Map<string, { bytes: Uint8Array; durationSec: number }>
   loginFailures: number
-  idempotency: Map<string, { status: number; body: unknown }>
+  idempotency: Map<string, { status: number; body: unknown; fingerprint: string }>
+  audioAsync: boolean
+  jobs: Map<string, JobDto>
+  devices: DeviceItem[]
+  pairingSeq: number
+  privacyConfirmedAt: string | null
+  deletedRecords: Set<string>
+  englishDetails: Record<string, EnglishReportDetail>
+  forceDateRollover: boolean
 }
 
-const state: MockState = {
-  authenticated: false,
-  csrf: 'mock-csrf-anonymous',
-  notes: new Map(),
-  audio: new Map(),
-  loginFailures: 0,
-  idempotency: new Map(),
+const state: MockState = createState()
+
+function createState(): MockState {
+  return {
+    authenticated: false,
+    csrf: 'mock-csrf-anonymous',
+    notes: new Map(),
+    audio: seedAudio(),
+    loginFailures: 0,
+    idempotency: new Map(),
+    audioAsync: false,
+    jobs: new Map(),
+    devices: mockDevices.map((item) => ({ ...item })),
+    pairingSeq: 0,
+    privacyConfirmedAt: mockFamilySettings.privacyConfirmedAt,
+    deletedRecords: new Set(),
+    englishDetails: structuredClone(mockEnglishDetails),
+    forceDateRollover: false,
+  }
+}
+
+function seedAudio(): Map<string, { bytes: Uint8Array; durationSec: number }> {
+  return new Map([
+    ['eng-rec-usually', { bytes: silentWavBytes(4), durationSec: 4 }],
+    ['eng-rec-eight', { bytes: silentWavBytes(3), durationSec: 3 }],
+  ])
 }
 
 export function resetMockServer(): void {
-  state.authenticated = false
-  state.csrf = 'mock-csrf-anonymous'
-  state.notes = new Map()
-  state.audio = new Map()
-  state.loginFailures = 0
-  state.idempotency = new Map()
+  Object.assign(state, createState())
+}
+
+export function setMockAudioAsync(enabled: boolean): void {
+  state.audioAsync = enabled
+}
+
+export function setMockDateRollover(enabled: boolean): void {
+  state.forceDateRollover = enabled
+}
+
+export function seedMockNote(note: DadNoteDto): void {
+  state.notes.set(note.targetDate, note)
 }
 
 function requestId(): string {
@@ -76,20 +121,57 @@ async function readJson(input: RequestInfo | URL, init?: RequestInit): Promise<R
   return {}
 }
 
+function fingerprintOf(method: string, path: string, init?: RequestInit): string {
+  const body = typeof init?.body === 'string' ? init.body : init?.body instanceof FormData ? 'form' : ''
+  return `${method} ${path} ${body}`
+}
+
 function requireAuth(): Response | null {
   if (!state.authenticated) return fail(401, 'UNAUTHENTICATED', '未登录')
   return null
 }
 
-function requireWrite(input: RequestInfo | URL, init?: RequestInit): Response | null {
+function requireWrite(input: RequestInfo | URL, init: RequestInit | undefined, method: string, path: string): Response | null {
   const token = headerOf(input, init, 'X-CSRF-Token')
   const key = headerOf(input, init, 'Idempotency-Key')
   if (!token || token !== state.csrf) return fail(403, 'CSRF_INVALID', 'CSRF 校验失败')
   if (!key) return fail(422, 'IDEMPOTENCY_REQUIRED', '缺少幂等键')
+  const fingerprint = fingerprintOf(method, path, init)
+  const cached = state.idempotency.get(key)
+  if (cached) {
+    if (cached.fingerprint !== fingerprint) {
+      return fail(409, 'IDEMPOTENCY_CONFLICT', '请勿重复提交不同内容')
+    }
+    return new Response(JSON.stringify(cached.body), {
+      status: cached.status,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    })
+  }
   return null
 }
 
+async function rememberWrite(
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  method: string,
+  path: string,
+  response: Response,
+): Promise<Response> {
+  const key = headerOf(input, init, 'Idempotency-Key')
+  if (!key || !response.ok) return response
+  const body = await response.clone().json()
+  state.idempotency.set(key, {
+    status: response.status,
+    body,
+    fingerprint: fingerprintOf(method, path, init),
+  })
+  return response
+}
+
 export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  if (init?.signal?.aborted) {
+    throw new DOMException('请求已取消', 'AbortError')
+  }
   const { path, search } = pathOf(input)
   const method = methodOf(input, init)
   if (import.meta.env.MODE !== 'test') {
@@ -110,7 +192,7 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   }
 
   if (path === '/auth/login' && method === 'POST') {
-    const writeError = requireWrite(input, init)
+    const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     const body = await readJson(input, init)
     const passphrase = typeof body.passphrase === 'string' ? body.passphrase : ''
@@ -132,7 +214,7 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   }
 
   if (path === '/auth/logout' && method === 'POST') {
-    const writeError = requireWrite(input, init)
+    const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     state.authenticated = false
     state.csrf = 'mock-csrf-anonymous'
@@ -142,7 +224,89 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (path === '/family/settings' && method === 'GET') {
     const authError = requireAuth()
     if (authError) return authError
-    return ok(mockFamilySettings)
+    return ok({ ...mockFamilySettings, privacyConfirmedAt: state.privacyConfirmedAt })
+  }
+
+  if (path === '/family/privacy-confirmation' && method === 'PUT') {
+    const authError = requireAuth()
+    if (authError) return authError
+    const writeError = requireWrite(input, init, method, path)
+    if (writeError) return writeError
+    const body = await readJson(input, init)
+    if (body.confirmed !== true) return fail(422, 'VALIDATION_FAILED', '请确认已阅读隐私说明')
+    state.privacyConfirmedAt = state.privacyConfirmedAt ?? '2026-12-24T20:00:00+08:00'
+    return ok({ privacyConfirmedAt: state.privacyConfirmedAt })
+  }
+
+  if (path === '/family/data' && method === 'DELETE') {
+    const authError = requireAuth()
+    if (authError) return authError
+    const writeError = requireWrite(input, init, method, path)
+    if (writeError) return writeError
+    const body = await readJson(input, init)
+    if (body.passphrase !== mockPassphrase() || body.confirm !== 'DELETE') {
+      return fail(422, 'VALIDATION_FAILED', '请输入家庭口令并键入 DELETE')
+    }
+    const jobId = `job-wipe-${Date.now()}`
+    state.jobs.set(jobId, { jobId, status: 'succeeded', result: null })
+    return ok({ jobId, status: 'queued', pollAfterMs: 1000 }, 202)
+  }
+
+  if (path === '/devices' && method === 'GET') {
+    const authError = requireAuth()
+    if (authError) return authError
+    return ok({ items: state.devices.filter((item) => !item.revokedAt) })
+  }
+
+  if (path === '/devices/pairing-codes' && method === 'POST') {
+    const authError = requireAuth()
+    if (authError) return authError
+    const writeError = requireWrite(input, init, method, path)
+    if (writeError) return writeError
+    state.pairingSeq += 1
+    const pairingCode = String(480000 + state.pairingSeq).slice(-6)
+    return ok({
+      pairingCode,
+      expiresAt: '2026-12-23T21:39:00+08:00',
+    })
+  }
+
+  const deviceMatch = path.match(/^\/devices\/([^/]+)$/)
+  if (deviceMatch && method === 'DELETE') {
+    const authError = requireAuth()
+    if (authError) return authError
+    const writeError = requireWrite(input, init, method, path)
+    if (writeError) return writeError
+    const id = decodeURIComponent(deviceMatch[1] ?? '')
+    const device = state.devices.find((item) => item.id === id)
+    if (!device) return fail(404, 'NOT_FOUND', '没有找到对应内容')
+    device.revokedAt = '2026-12-23T21:40:00+08:00'
+    return ok(null)
+  }
+
+  if (path === '/settings/reminders' && method === 'GET') {
+    const authError = requireAuth()
+    if (authError) return authError
+    return ok({ ...mockReminders, mockBoundary: true })
+  }
+
+  const weeklyMatch = path.match(/^\/weekly-plans\/([^/]+)$/)
+  if (weeklyMatch && method === 'GET') {
+    const authError = requireAuth()
+    if (authError) return authError
+    const weekStart = decodeURIComponent(weeklyMatch[1] ?? '')
+    const plan = buildMockWeeklyPlan(weekStart)
+    if (!plan) {
+      return ok({
+        weekStart,
+        weekEnd: weekStart,
+        status: null,
+        version: 0,
+        editable: false,
+        days: [],
+      })
+    }
+    return ok(plan)
   }
 
   const reportMatch = path.match(/^\/reports\/([^/]+)$/)
@@ -157,6 +321,63 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     return ok({ ...report, tomorrowNote })
   }
 
+  const mathMatch = path.match(/^\/reports\/([^/]+)\/math\/([^/]+)$/)
+  if (mathMatch && method === 'GET') {
+    const authError = requireAuth()
+    if (authError) return authError
+    const date = decodeURIComponent(mathMatch[1] ?? '')
+    const id = decodeURIComponent(mathMatch[2] ?? '')
+    if (state.deletedRecords.has(`math-session:${id}`)) return fail(404, 'NOT_FOUND', '没有找到对应内容')
+    const detail = mockMathDetails[id]
+    if (!detail || detail.businessDate !== date) return fail(404, 'NOT_FOUND', '没有找到对应内容')
+    return ok(detail)
+  }
+
+  const englishMatch = path.match(/^\/reports\/([^/]+)\/english\/([^/]+)$/)
+  if (englishMatch && method === 'GET') {
+    const authError = requireAuth()
+    if (authError) return authError
+    const date = decodeURIComponent(englishMatch[1] ?? '')
+    const id = decodeURIComponent(englishMatch[2] ?? '')
+    if (state.deletedRecords.has(`english-session:${id}`)) return fail(404, 'NOT_FOUND', '没有找到对应内容')
+    const detail = state.englishDetails[id]
+    if (!detail || detail.businessDate !== date) return fail(404, 'NOT_FOUND', '没有找到对应内容')
+    return ok(detail)
+  }
+
+  const learningMatch = path.match(/^\/learning-records\/([^/]+)\/([^/]+)$/)
+  if (learningMatch && method === 'DELETE') {
+    const authError = requireAuth()
+    if (authError) return authError
+    const writeError = requireWrite(input, init, method, path)
+    if (writeError) return writeError
+    const type = decodeURIComponent(learningMatch[1] ?? '')
+    const id = decodeURIComponent(learningMatch[2] ?? '')
+    state.deletedRecords.add(`${type}:${id}`)
+    return ok(null)
+  }
+
+  const recordingMatch = path.match(/^\/english\/attempts\/([^/]+)\/recording$/)
+  if (recordingMatch && method === 'DELETE') {
+    const authError = requireAuth()
+    if (authError) return authError
+    const writeError = requireWrite(input, init, method, path)
+    if (writeError) return writeError
+    const attemptId = decodeURIComponent(recordingMatch[1] ?? '')
+    for (const detail of Object.values(state.englishDetails)) {
+      for (const target of detail.targets) {
+        const attempt = target.attempts.find((item) => item.id === attemptId)
+        if (attempt) {
+          if (attempt.recordingMediaId) state.audio.delete(attempt.recordingMediaId)
+          attempt.recordingMediaId = null
+          attempt.recordingDeleted = true
+          return ok(null)
+        }
+      }
+    }
+    return fail(404, 'NOT_FOUND', '没有找到对应内容')
+  }
+
   const noteMatch = path.match(/^\/dad-notes\/([^/]+)$/)
   if (noteMatch && method === 'GET') {
     const authError = requireAuth()
@@ -168,11 +389,14 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (noteMatch && method === 'PUT') {
     const authError = requireAuth()
     if (authError) return authError
-    const writeError = requireWrite(input, init)
+    const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     const date = decodeURIComponent(noteMatch[1] ?? '')
-    if (date !== MOCK_TOMORROW) {
-      return fail(409, 'DATE_ROLLED_OVER', '已跨日，请重新编辑', { serverBusinessDate: MOCK_BUSINESS_DATE })
+    if (state.forceDateRollover || date !== MOCK_TOMORROW) {
+      return fail(409, 'DATE_ROLLED_OVER', '已跨日，请重新编辑', {
+        serverBusinessDate: MOCK_BUSINESS_DATE,
+        tomorrow: MOCK_TOMORROW,
+      })
     }
     const body = await readJson(input, init)
     const current = state.notes.get(date) ?? null
@@ -196,13 +420,13 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
       durationSec: audioKey ? (state.audio.get(audioKey)?.durationSec ?? 1) : null,
     })
     state.notes.set(date, saved)
-    return ok({ note: saved, serverBusinessDate: MOCK_BUSINESS_DATE })
+    return await rememberWrite(input, init, method, path, ok({ note: saved, serverBusinessDate: MOCK_BUSINESS_DATE }))
   }
 
   if (noteMatch && method === 'DELETE') {
     const authError = requireAuth()
     if (authError) return authError
-    const writeError = requireWrite(input, init)
+    const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     const date = decodeURIComponent(noteMatch[1] ?? '')
     const version = Number(search.get('version') ?? '0')
@@ -222,10 +446,23 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (audioMatch && method === 'POST') {
     const authError = requireAuth()
     if (authError) return authError
-    const writeError = requireWrite(input, init)
+    const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
+    const date = decodeURIComponent(audioMatch[1] ?? '')
+    if (date !== MOCK_TOMORROW) {
+      return fail(409, 'DATE_ROLLED_OVER', '已跨日，请重新编辑', { serverBusinessDate: MOCK_BUSINESS_DATE })
+    }
     const audioKey = `audio-${Date.now()}`
     state.audio.set(audioKey, { bytes: silentWavBytes(2), durationSec: 2 })
+    if (state.audioAsync) {
+      const jobId = `job-audio-${Date.now()}`
+      state.jobs.set(jobId, {
+        jobId,
+        status: 'succeeded',
+        result: { audioKey, mediaId: audioKey, durationSec: 2, status: 'ready' },
+      })
+      return ok({ jobId, status: 'queued', pollAfterMs: 10 }, 202)
+    }
     return ok({ audioKey, mediaId: audioKey, durationSec: 2, status: 'ready' })
   }
 
@@ -243,7 +480,7 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (playbackMatch && method === 'POST') {
     const authError = requireAuth()
     if (authError) return authError
-    const writeError = requireWrite(input, init)
+    const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     const id = decodeURIComponent(playbackMatch[1] ?? '')
     const stored = state.audio.get(id)
@@ -262,7 +499,7 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (mediaDelete && method === 'DELETE') {
     const authError = requireAuth()
     if (authError) return authError
-    const writeError = requireWrite(input, init)
+    const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     state.audio.delete(decodeURIComponent(mediaDelete[1] ?? ''))
     return ok({})
@@ -285,7 +522,10 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (jobMatch && method === 'GET') {
     const authError = requireAuth()
     if (authError) return authError
-    return ok({ jobId: decodeURIComponent(jobMatch[1] ?? ''), status: 'succeeded' })
+    const jobId = decodeURIComponent(jobMatch[1] ?? '')
+    const job = state.jobs.get(jobId)
+    if (!job) return fail(404, 'NOT_FOUND', '没有找到对应内容')
+    return ok(job)
   }
 
   return fail(404, 'NOT_FOUND', '接口不存在')
