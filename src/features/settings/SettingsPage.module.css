@@ -43,7 +43,9 @@
 }
 
 .profile p,
-.card li {
+.card li,
+.meta,
+.device p {
   color: var(--muted);
 }
 
@@ -56,6 +58,68 @@
   margin: 0;
   padding-left: 18px;
   line-height: 1.6;
+}
+
+.device,
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.smallBtn,
+.dangerBtn {
+  min-height: var(--hit);
+  border: 0;
+  border-radius: var(--control-radius);
+  padding: 0 12px;
+  font-weight: 700;
+}
+
+.smallBtn {
+  background: var(--amber-fill);
+  color: var(--amber-ink);
+}
+
+.dangerBtn {
+  background: #fff1f0;
+  color: #b42318;
+}
+
+.code {
+  margin-top: 8px;
+  background: var(--amber-fill);
+  color: var(--amber-ink);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.dangerZone {
+  border-color: #f3c7c2;
+}
+
+.wipeBox {
+  margin-top: 12px;
+  background: white;
+  border: 1px solid var(--stroke);
+  border-radius: var(--card-radius);
+  padding: 14px;
+}
+
+.wipeBox label {
+  display: block;
+  margin-top: 10px;
+}
+
+.wipeBox input {
+  width: 100%;
+  height: var(--hit);
+  margin-top: 6px;
+  border: 1px solid var(--input-line);
+  border-radius: var(--control-radius);
+  padding: 0 12px;
 }
 
 .logout {

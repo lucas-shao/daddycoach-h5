@@ -81,12 +81,26 @@
 .reply,
 .voiceBtn,
 .days button,
-.detailHead {
+.detailHead,
+.sessionLink {
   min-width: var(--hit);
   min-height: var(--hit);
   border: 0;
   background: transparent;
   color: inherit;
+}
+
+.dateNav button:disabled {
+  opacity: 0.35;
+}
+
+.sessionLink {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  text-align: left;
 }
 
 .stats {

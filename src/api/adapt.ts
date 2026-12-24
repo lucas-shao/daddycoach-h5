@@ -9,11 +9,16 @@ import type {
 } from './types'
 import { DEFAULT_DAD_AVATAR } from './types'
 
-const CHECK_IN_LABEL: Record<ReportDto['checkInSummary']['status'], string> = {
+const CHECK_IN_LABEL: Record<string, string> = {
   checked_in: '今天已打卡',
+  completed: '今天已打卡',
   incomplete: '今天未完成',
+  pending: '今天未完成',
+  partial: '今天未完成',
+  explained: '今天已说明',
   rest: '今天休息',
   unscheduled: '还没有安排',
+  unplanned: '还没有安排',
 }
 
 export function aiNoticeFromReport(report: ReportDto): string | null {
@@ -39,6 +44,13 @@ export function adaptFamilySettings(settings: FamilySettings, avatarUrl: string 
 
 export function defaultAvatarUrl(): string {
   return DEFAULT_DAD_AVATAR
+}
+
+function normalizeCheckInStatus(status: string): DailyReport['checkInStatus'] {
+  if (status === 'completed' || status === 'checked_in') return 'checked_in'
+  if (status === 'rest') return 'rest'
+  if (status === 'unscheduled' || status === 'unplanned') return 'unscheduled'
+  return 'incomplete'
 }
 
 export function adaptNote(note: DadNoteDto | null, targetDate: string): DadNote {
@@ -87,12 +99,12 @@ export function adaptReport(dto: ReportDto): DailyReport {
     date: dto.businessDate,
     dateLabel: formatDateLabel(dto.businessDate),
     tomorrow: dto.tomorrow,
-    checkInStatus: dto.checkInSummary.status,
-    checkInLabel: CHECK_IN_LABEL[dto.checkInSummary.status],
-    completedAt: dto.checkInSummary.completedAt,
+    checkInStatus: normalizeCheckInStatus(dto.checkInSummary.status),
+    checkInLabel: CHECK_IN_LABEL[dto.checkInSummary.status] ?? '今天的安排',
+    completedAt: dto.checkInSummary.completedAt ?? (dto.checkInSummary as { checkedInAt?: string | null }).checkedInAt ?? null,
     streakDays: dto.checkInSummary.streakDays,
-    planDone: dto.checkInSummary.planDone,
-    planTotal: dto.checkInSummary.planTotal,
+    planDone: dto.checkInSummary.planDone ?? (dto.checkInSummary as { completedCount?: number }).completedCount ?? 0,
+    planTotal: dto.checkInSummary.planTotal ?? (dto.checkInSummary as { plannedCount?: number }).plannedCount ?? 0,
     syncedAt: dto.generatedAt,
     sourceVersion: dto.sourceVersion,
     incompleteReasons: dto.incompleteReasons.map((reason) => ({
@@ -128,23 +140,31 @@ export function adaptReport(dto: ReportDto): DailyReport {
     })),
     math: dto.mathSummary
       ? {
-          tutoringCount: dto.mathSummary.tutoringCount,
-          variantFirstTry: dto.mathSummary.variantFirstTry,
-          stuckPoint: dto.mathSummary.stuckPoint,
-          challengeDone: dto.challengeSummary?.done ?? 0,
+          tutoringCount: dto.mathSummary.tutoringCount ?? dto.mathSummary.sessions ?? dto.mathSummary.items?.length ?? 0,
+          variantFirstTry: dto.mathSummary.variantFirstTry ?? dto.mathSummary.firstIndependentCorrectRate ?? null,
+          stuckPoint: dto.mathSummary.stuckPoint ?? null,
+          challengeDone: dto.challengeSummary?.done ?? (dto.challengeSummary as { completed?: number } | null)?.completed ?? 0,
           challengeTotal: dto.challengeSummary?.total ?? 0,
-          firstTryCorrect: dto.challengeSummary?.firstTryCorrect ?? 0,
-          newlyMastered: dto.challengeSummary?.newlyMastered ?? 0,
+          firstTryCorrect: dto.challengeSummary?.firstTryCorrect ?? (dto.challengeSummary as { firstCorrect?: number } | null)?.firstCorrect ?? 0,
+          newlyMastered: dto.challengeSummary?.newlyMastered ?? (dto.challengeSummary as { mastered?: number } | null)?.mastered ?? 0,
           masteredHint: dto.challengeSummary?.masteredHint ?? null,
           challengeRatio: dto.challengeSummary?.ratio ?? null,
-          detail: dto.mathSummary.detail,
+          detail: dto.mathSummary.detail ?? null,
+          sessions: (dto.mathSummary.items ?? []).map((item, index) => ({
+            id: item.sessionId,
+            title: item.title?.trim() || `辅导 ${index + 1}`,
+          })),
         }
       : null,
     english: dto.englishSummary
       ? {
-          sentenceCount: dto.englishSummary.sentenceCount,
-          retryWords: dto.englishSummary.retryWords,
-          detail: dto.englishSummary.detail,
+          sentenceCount: dto.englishSummary.sentenceCount ?? dto.englishSummary.distinctSentences ?? 0,
+          retryWords: dto.englishSummary.retryWords ?? dto.englishSummary.focusWords ?? [],
+          detail: dto.englishSummary.detail ?? null,
+          sessions: (dto.englishSummary.items ?? []).map((item, index) => ({
+            id: item.sessionId,
+            title: item.title?.trim() || `跟读 ${index + 1}`,
+          })),
         }
       : null,
     focusTips: dto.attentionItems.slice(0, 2),

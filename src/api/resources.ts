@@ -4,23 +4,38 @@ import { adaptFamilySettings, adaptNote, adaptReport, defaultAvatarUrl } from '.
 import {
   parseCsrf,
   parseDadNotePayload,
+  parseDevices,
+  parseEnglishDetail,
   parseFamilySettings,
+  parseJob,
   parseLogin,
+  parseMathDetail,
+  parsePairingCode,
+  parsePrivacyConfirmation,
+  parseReminders,
   parseReport,
   parseSession,
+  parseWeeklyPlan,
 } from './validate'
 import { session } from './session'
+import { pollAudioJob, pollJob } from './jobs'
 import type {
   AudioUploadQueued,
   AudioUploadReady,
   AudioUploadResult,
   DadNote,
   DailyReport,
+  DeviceItem,
+  EnglishReportDetail,
   FamilySettings,
-  JobDto,
-  LoginPayload,
+  FamilyWipeResult,
+  MathReportDetail,
+  PairingCode,
   PlaybackTicket,
+  PrivacyConfirmation,
+  ReminderSettings,
   SessionPayload,
+  WeeklyPlan,
 } from './types'
 import { ApiError } from './errors'
 
@@ -41,7 +56,7 @@ export async function fetchSession(signal?: AbortSignal): Promise<SessionPayload
   }
 }
 
-export async function login(passphrase: string): Promise<LoginPayload> {
+export async function login(passphrase: string): Promise<import('./types').LoginPayload> {
   const data = await apiJson<unknown>(endpoints.login(), {
     method: 'POST',
     body: JSON.stringify({ passphrase }),
@@ -89,10 +104,26 @@ export async function fetchReport(date: string, signal?: AbortSignal): Promise<D
     return cached
   }
   reportSnapshots.set(date, adapted)
-  if (session.family.settingsVersion && dto.businessDate) {
-    // settings refresh is handled by the report page when versions diverge
-  }
   return adapted
+}
+
+export async function fetchWeeklyPlan(weekStart: string, signal?: AbortSignal): Promise<WeeklyPlan> {
+  const data = await apiJson<unknown>(endpoints.weeklyPlan(weekStart), { signal })
+  return parseWeeklyPlan(data)
+}
+
+export async function fetchMathDetail(date: string, id: string, signal?: AbortSignal): Promise<MathReportDetail> {
+  const data = await apiJson<unknown>(endpoints.reportMath(date, id), { signal })
+  return parseMathDetail(data)
+}
+
+export async function fetchEnglishDetail(
+  date: string,
+  id: string,
+  signal?: AbortSignal,
+): Promise<EnglishReportDetail> {
+  const data = await apiJson<unknown>(endpoints.reportEnglish(date, id), { signal })
+  return parseEnglishDetail(data)
 }
 
 export async function fetchDadNote(date: string, signal?: AbortSignal): Promise<DadNote> {
@@ -111,10 +142,16 @@ export async function putDadNote(
   },
   idempotencyKey: string,
 ): Promise<DadNote> {
+  const body: Record<string, unknown> = {
+    version: payload.version,
+    transcribe: payload.transcribe,
+  }
+  if (payload.content) body.content = payload.content
+  if (payload.audioKey) body.audioKey = payload.audioKey
   const data = await apiJson<unknown>(endpoints.dadNote(date), {
     method: 'PUT',
     idempotencyKey,
-    body: JSON.stringify(payload),
+    body: JSON.stringify(body),
   })
   const parsed = parseDadNotePayload(data)
   return adaptNote(parsed.note, date)
@@ -127,26 +164,11 @@ export async function deleteDadNote(date: string, version: number, idempotencyKe
   })
 }
 
-async function pollJob(jobId: string, pollAfterMs: number): Promise<AudioUploadResult> {
-  let wait = pollAfterMs || 1000
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, wait))
-    const job = await apiJson<JobDto>(endpoints.job(jobId))
-    if (job.status === 'succeeded' && job.audioKey && job.mediaId && typeof job.durationSec === 'number') {
-      return { audioKey: job.audioKey, mediaId: job.mediaId, durationSec: job.durationSec }
-    }
-    if (job.status === 'failed' || job.status === 'timeout') {
-      throw new ApiError(422, '录音处理失败，请重试', 'AUDIO_INVALID')
-    }
-    wait = Math.min(4000, wait * 2 || 1000)
-  }
-  throw new ApiError(504, '录音处理超时，请重试', 'AUDIO_INVALID')
-}
-
 export async function uploadDadNoteAudio(
   date: string,
   blob: Blob,
   idempotencyKey: string,
+  signal?: AbortSignal,
 ): Promise<AudioUploadResult> {
   const form = new FormData()
   form.append('file', blob, blob.type.includes('mp4') ? 'note.m4a' : 'note.webm')
@@ -154,11 +176,15 @@ export async function uploadDadNoteAudio(
     method: 'POST',
     idempotencyKey,
     body: form,
+    signal,
   })
-  const envelope = (await res.json()) as { data: AudioUploadReady | AudioUploadQueued }
+  const envelope = (await res.json()) as { code?: string; data: AudioUploadReady | AudioUploadQueued }
+  if (envelope.code && envelope.code !== 'OK') {
+    throw new ApiError(res.status, '录音上传失败，请重试', envelope.code, null, envelope.data)
+  }
   if (res.status === 202 || envelope.data.status === 'queued') {
     const queued = envelope.data as AudioUploadQueued
-    return pollJob(queued.jobId, queued.pollAfterMs)
+    return pollAudioJob(queued.jobId, queued.pollAfterMs || 1000, signal)
   }
   const ready = envelope.data as AudioUploadReady
   return { audioKey: ready.audioKey, mediaId: ready.mediaId, durationSec: ready.durationSec }
@@ -181,6 +207,70 @@ export async function fetchPlaybackTicket(mediaId: string): Promise<PlaybackTick
     method: 'POST',
     idempotencyKey: newIdempotencyKey(),
   })
+}
+
+export async function fetchDevices(signal?: AbortSignal): Promise<DeviceItem[]> {
+  const data = await apiJson<unknown>(endpoints.devices(), { signal })
+  return parseDevices(data)
+}
+
+export async function createPairingCode(): Promise<PairingCode> {
+  const data = await apiJson<unknown>(endpoints.pairingCodes(), {
+    method: 'POST',
+    idempotencyKey: newIdempotencyKey(),
+    body: JSON.stringify({}),
+  })
+  return parsePairingCode(data)
+}
+
+export async function deleteDevice(id: string): Promise<void> {
+  await apiJson(endpoints.device(id), {
+    method: 'DELETE',
+    idempotencyKey: newIdempotencyKey(),
+  })
+}
+
+export async function confirmPrivacy(): Promise<PrivacyConfirmation> {
+  const data = await apiJson<unknown>(endpoints.privacyConfirmation(), {
+    method: 'PUT',
+    idempotencyKey: newIdempotencyKey(),
+    body: JSON.stringify({ confirmed: true }),
+  })
+  return parsePrivacyConfirmation(data)
+}
+
+export async function fetchReminders(signal?: AbortSignal): Promise<ReminderSettings> {
+  const data = await apiJson<unknown>(endpoints.reminders(), { signal })
+  return parseReminders(data)
+}
+
+export async function deleteLearningRecord(type: string, id: string): Promise<void> {
+  await apiJson(endpoints.learningRecord(type, id), {
+    method: 'DELETE',
+    idempotencyKey: newIdempotencyKey(),
+  })
+}
+
+export async function deleteEnglishRecording(id: string): Promise<void> {
+  await apiJson(endpoints.englishRecording(id), {
+    method: 'DELETE',
+    idempotencyKey: newIdempotencyKey(),
+  })
+}
+
+export async function deleteFamilyData(passphrase: string, confirm: string): Promise<FamilyWipeResult> {
+  const res = await api(endpoints.familyData(), {
+    method: 'DELETE',
+    idempotencyKey: newIdempotencyKey(),
+    body: JSON.stringify({ passphrase, confirm }),
+  })
+  if (res.status === 202) {
+    const envelope = (await res.json()) as { data: { jobId: string; pollAfterMs?: number } }
+    const job = await pollJob(envelope.data.jobId, envelope.data.pollAfterMs || 1000)
+    parseJob(job)
+    return { jobId: envelope.data.jobId, status: job.status === 'succeeded' ? 'done' : 'queued' }
+  }
+  return { jobId: null, status: 'done' }
 }
 
 export function resetReportSnapshots(): void {

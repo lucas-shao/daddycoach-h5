@@ -1,4 +1,13 @@
-import type { DadNoteDto, FamilySettings, ReportDto } from '../types'
+import type {
+  DadNoteDto,
+  DeviceItem,
+  EnglishReportDetail,
+  FamilySettings,
+  MathReportDetail,
+  ReminderSettings,
+  ReportDto,
+  WeeklyPlan,
+} from '../types'
 import { addCalendarDays, mondayOfWeek } from '../dates'
 
 export const MOCK_BUSINESS_DATE = '2026-12-23'
@@ -121,11 +130,16 @@ export function buildMockReport(date: string): ReportDto | null {
         variantFirstTry: '1/1',
         stuckPoint: '先求总量，还是先平均分？',
         detail: '原题围绕彩笔分组。孩子先求出彩笔总数，再按小组平均分配，变式题首次独立答对。',
+        items: [{ sessionId: 'math-pencils', title: '彩笔分组' }],
       },
       englishSummary: {
         sentenceCount: 3,
         retryWords: ['usually', 'eight'],
         detail: '三句跟读均已提交。usually 与 eight 重读后通过。',
+        items: [
+          { sessionId: 'eng-usually', title: 'I usually get up at seven.' },
+          { sessionId: 'eng-eight', title: 'I eat breakfast at eight.' },
+        ],
       },
       attentionItems: ['听听她是怎么想到先求彩笔总数的。', '和她一起慢慢读一遍 usually。'],
     }
@@ -170,13 +184,53 @@ export function buildMockReport(date: string): ReportDto | null {
         variantFirstTry: null,
         stuckPoint: null,
         detail: '今日尚未开始数学辅导。',
+        items: [],
       },
       englishSummary: {
         sentenceCount: 3,
         retryWords: [],
         detail: '三句跟读已完成。',
+        items: [{ sessionId: 'eng-school', title: 'I go to school by bus.' }],
       },
       attentionItems: ['可以问问舞蹈练习卡在哪一步。'],
+    }
+  }
+
+  if (date === '2026-12-21') {
+    return {
+      ...base,
+      businessDate: date,
+      checkInSummary: {
+        status: 'checked_in',
+        completedAt: '19:12',
+        streakDays: 3,
+        planDone: 2,
+        planTotal: 2,
+      },
+      weeklyPlanSummary: {
+        weekDone: 4,
+        weekTotal: 9,
+        mustDone: 2,
+        mustTotal: 2,
+        mustItems: ['钢琴', '英文'],
+        choiceDone: 0,
+        choiceTotal: 0,
+        choiceLabel: '',
+        days: weekDays(date),
+      },
+      activitySummary: [{ id: 'piano', kind: 'piano', name: '钢琴', result: '22 分钟', time: '18:05' }],
+      pbEvents: [],
+      optionalAssignmentSummary: null,
+      incompleteReasons: [],
+      challengeSummary: null,
+      mathSummary: null,
+      englishSummary: {
+        sentenceCount: 2,
+        retryWords: [],
+        detail: '两句跟读已完成。',
+        items: [{ sessionId: 'eng-school', title: 'I go to school by bus.' }],
+      },
+      attentionItems: [],
     }
   }
 
@@ -207,4 +261,250 @@ export function toNoteDto(input: {
     version: input.version,
     editable: true,
   }
+}
+
+function planItem(
+  id: string,
+  name: string,
+  code: string,
+  requirementType: 'MANDATORY' | 'OPTIONAL_POOL',
+  status: 'pending' | 'completed',
+  locked: boolean,
+  displayOrder: number,
+) {
+  return {
+    id,
+    activityTypeId: `type-${code}`,
+    code,
+    name,
+    requirementType,
+    displayOrder,
+    status,
+    locked,
+  }
+}
+
+export function buildMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
+  if (weekStart !== '2026-12-21') return null
+  return {
+    weekStart,
+    weekEnd: '2026-12-27',
+    status: 'saved',
+    version: 2,
+    editable: false,
+    days: [
+      {
+        businessDate: '2026-12-21',
+        editable: false,
+        isRestDay: false,
+        items: [
+          planItem('p-21-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
+          planItem('p-21-english', '英文', 'english', 'MANDATORY', 'completed', true, 2),
+        ],
+        mandatoryCount: 2,
+        poolCount: 0,
+        expectedDrawCount: 0,
+      },
+      {
+        businessDate: '2026-12-22',
+        editable: false,
+        isRestDay: false,
+        items: [
+          planItem('p-22-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
+          planItem('p-22-english', '英文', 'english', 'MANDATORY', 'completed', true, 2),
+          planItem('p-22-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 3),
+        ],
+        mandatoryCount: 2,
+        poolCount: 1,
+        expectedDrawCount: 1,
+      },
+      {
+        businessDate: '2026-12-23',
+        editable: false,
+        isRestDay: false,
+        items: [
+          planItem('p-23-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
+          planItem('p-23-english', '英文', 'english', 'MANDATORY', 'completed', true, 2),
+          planItem('p-23-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 3),
+          planItem('p-23-rope', '跳绳', 'rope', 'OPTIONAL_POOL', 'completed', true, 4),
+        ],
+        mandatoryCount: 2,
+        poolCount: 2,
+        expectedDrawCount: 1,
+      },
+      {
+        businessDate: '2026-12-24',
+        editable: true,
+        isRestDay: false,
+        items: [
+          planItem('p-24-piano', '钢琴', 'piano', 'MANDATORY', 'pending', false, 1),
+          planItem('p-24-math', '数学', 'math', 'MANDATORY', 'pending', false, 2),
+        ],
+        mandatoryCount: 2,
+        poolCount: 0,
+        expectedDrawCount: 0,
+      },
+      {
+        businessDate: '2026-12-25',
+        editable: true,
+        isRestDay: false,
+        items: [planItem('p-25-english', '英文', 'english', 'MANDATORY', 'pending', false, 1)],
+        mandatoryCount: 1,
+        poolCount: 0,
+        expectedDrawCount: 0,
+      },
+      {
+        businessDate: '2026-12-26',
+        editable: true,
+        isRestDay: true,
+        items: [],
+        mandatoryCount: 0,
+        poolCount: 0,
+        expectedDrawCount: 0,
+      },
+      {
+        businessDate: '2026-12-27',
+        editable: true,
+        isRestDay: false,
+        items: [],
+        mandatoryCount: 0,
+        poolCount: 0,
+        expectedDrawCount: 0,
+      },
+    ],
+  }
+}
+
+export const mockMathDetails: Record<string, MathReportDetail> = {
+  'math-pencils': {
+    id: 'math-pencils',
+    businessDate: '2026-12-23',
+    questionText: '老师把 24 盒彩笔平均分给 6 个小组，每盒 8 支。每个小组分到多少支？',
+    stuckPoint: '先求总量，还是先平均分？',
+    hintCount: 2,
+    status: 'COMPLETED',
+    unlocked: true,
+    solution: {
+      problemRestate: '先求彩笔一共有多少支，再平均分给 6 个小组。',
+      steps: [
+        { expression: '24 × 8 = 192', reason: '先求出彩笔总数', unit: '支' },
+        { expression: '192 ÷ 6 = 32', reason: '再按小组平均分', unit: '支' },
+      ],
+      finalAnswer: '32',
+      unit: '支',
+      check: '32 × 6 = 192（支）',
+    },
+    variants: [{ id: 'var-pencils-1', question: '18 盒彩笔平均分给 3 个小组，每盒 6 支。每组分到多少支？', firstTryCorrect: true, verdict: 'correct' }],
+  },
+}
+
+export const mockEnglishDetails: Record<string, EnglishReportDetail> = {
+  'eng-usually': {
+    id: 'eng-usually',
+    businessDate: '2026-12-23',
+    confirmedText: 'I usually get up at seven.',
+    targets: [
+      {
+        id: 'tgt-usually',
+        text: 'I usually get up at seven.',
+        attempts: [
+          {
+            id: 'att-usually-1',
+            recognizedText: 'I usual get up at seven',
+            comparison: [
+              { target: 'I', recognized: 'I', match: true },
+              { target: 'usually', recognized: 'usual', match: false },
+              { target: 'get', recognized: 'get', match: true },
+              { target: 'up', recognized: 'up', match: true },
+              { target: 'at', recognized: 'at', match: true },
+              { target: 'seven', recognized: 'seven', match: true },
+            ],
+            accuracy: null,
+            previousAccuracy: null,
+            recordingMediaId: 'eng-rec-usually',
+            durationSec: 4,
+            recordingDeleted: false,
+          },
+        ],
+      },
+    ],
+  },
+  'eng-eight': {
+    id: 'eng-eight',
+    businessDate: '2026-12-23',
+    confirmedText: 'I eat breakfast at eight.',
+    targets: [
+      {
+        id: 'tgt-eight',
+        text: 'I eat breakfast at eight.',
+        attempts: [
+          {
+            id: 'att-eight-1',
+            recognizedText: 'I eat breakfast at eight',
+            comparison: [
+              { target: 'I', recognized: 'I', match: true },
+              { target: 'eat', recognized: 'eat', match: true },
+              { target: 'breakfast', recognized: 'breakfast', match: true },
+              { target: 'at', recognized: 'at', match: true },
+              { target: 'eight', recognized: 'eight', match: true },
+            ],
+            accuracy: 92,
+            previousAccuracy: 80,
+            recordingMediaId: 'eng-rec-eight',
+            durationSec: 3,
+            recordingDeleted: false,
+          },
+        ],
+      },
+    ],
+  },
+  'eng-school': {
+    id: 'eng-school',
+    businessDate: '2026-12-22',
+    confirmedText: 'I go to school by bus.',
+    targets: [
+      {
+        id: 'tgt-school',
+        text: 'I go to school by bus.',
+        attempts: [
+          {
+            id: 'att-school-1',
+            recognizedText: 'I go to school by bus',
+            comparison: [
+              { target: 'I', recognized: 'I', match: true },
+              { target: 'go', recognized: 'go', match: true },
+              { target: 'to', recognized: 'to', match: true },
+              { target: 'school', recognized: 'school', match: true },
+              { target: 'by', recognized: 'by', match: true },
+              { target: 'bus', recognized: 'bus', match: true },
+            ],
+            accuracy: null,
+            previousAccuracy: null,
+            recordingMediaId: null,
+            durationSec: null,
+            recordingDeleted: true,
+          },
+        ],
+      },
+    ],
+  },
+}
+
+export const mockDevices: DeviceItem[] = [
+  {
+    id: 'device-ipad-1',
+    deviceName: '学习 iPad',
+    boundAt: '2026-12-20T20:00:00+08:00',
+    lastSeenAt: '2026-12-23T21:10:00+08:00',
+    revokedAt: null,
+  },
+]
+
+export const mockReminders: ReminderSettings = {
+  enabled: true,
+  firstTime: '18:30',
+  secondEnabled: false,
+  secondTime: null,
+  timezone: 'Asia/Shanghai',
+  version: 1,
 }

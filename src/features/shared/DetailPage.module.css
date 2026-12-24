@@ -1,0 +1,186 @@
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--page);
+  padding: calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--hit);
+}
+
+.back {
+  min-height: var(--hit);
+  display: inline-flex;
+  align-items: center;
+  color: var(--dad-ink);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.header h1 {
+  font-size: var(--title);
+}
+
+.card {
+  margin-top: 10px;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: var(--card-pad);
+}
+
+.card h2 {
+  font-size: var(--title);
+  margin-bottom: 8px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.stuck {
+  margin-top: 8px;
+  background: var(--amber-fill);
+  color: var(--amber-ink);
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 50px;
+  font-size: var(--caption);
+  font-weight: 700;
+  padding: 3px 9px;
+}
+
+.must {
+  background: var(--must-fill);
+  color: var(--must);
+}
+
+.choice {
+  background: var(--choice-fill);
+  color: #14733f;
+}
+
+.warm {
+  background: var(--amber-fill);
+  color: var(--amber-ink);
+}
+
+.day {
+  width: 100%;
+  margin-top: 10px;
+  text-align: left;
+  border: 1px solid var(--stroke);
+  background: var(--input-bg);
+  border-radius: var(--control-radius);
+  padding: 10px 12px;
+  min-height: var(--hit);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.end {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--caption);
+}
+
+.danger,
+.primary,
+.secondary {
+  min-height: var(--hit);
+  border: 0;
+  border-radius: var(--control-radius);
+  font-weight: 700;
+  padding: 0 14px;
+}
+
+.primary {
+  background: var(--cta-bg);
+  color: white;
+}
+
+.secondary {
+  background: var(--amber-fill);
+  color: var(--amber-ink);
+}
+
+.danger {
+  background: #fff1f0;
+  color: #b42318;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.status {
+  padding: 24px 4px;
+  color: var(--muted);
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  background: #26344b66;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 40;
+  padding: 16px;
+}
+
+.dialogCard {
+  width: min(100%, 390px);
+  background: white;
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.dialogCard p {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.compare {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.compare article {
+  background: var(--input-bg);
+  border: 1px solid var(--input-line);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.wordMiss {
+  color: var(--dad-ink);
+  font-weight: 700;
+}

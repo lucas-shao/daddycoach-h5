@@ -1,0 +1,73 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it } from 'vitest'
+import { AppRoutes } from '../src/app/App'
+import { queryClient } from '../src/app/queryClient'
+import { fetchCsrf, fetchSession, hydrateFamily, login } from '../src/api/resources'
+import { session } from '../src/api/session'
+
+async function loginAndRender(path = '/report') {
+  const csrf = await fetchCsrf()
+  session.setCsrf(csrf.csrfToken)
+  const loggedIn = await login('family-demo')
+  session.setCsrf(loggedIn.csrfToken)
+  const snapshot = await fetchSession()
+  session.applySession(snapshot!)
+  await hydrateFamily()
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('历史切日与二级详情', () => {
+  it('非法日期回退到今日日报', async () => {
+    await loginAndRender('/report/2026-13-40')
+    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+  })
+
+  it('服务端今天禁用下一天，历史页只读且留言仍指向明天', async () => {
+    const user = userEvent.setup()
+    await loginAndRender('/report')
+    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '后一天' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: '前一天' }))
+    expect(await screen.findByText('12 月 22 日 · 今天未完成')).toBeInTheDocument()
+    expect(screen.getByText('正在查看历史日报，这一天的内容只读。留言仍写给明天的她。')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '给明天的她说几句' }))
+    expect(screen.getByText(/12 月 24 日/)).toBeInTheDocument()
+  })
+
+  it('点击日期条可跳到对应日报，本周计划可进入详情', async () => {
+    const user = userEvent.setup()
+    await loginAndRender('/report')
+    expect(await screen.findByText('本周计划')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /本周计划/ }))
+    expect(await screen.findByText('休息日')).toBeInTheDocument()
+    expect(screen.getByText('未排期')).toBeInTheDocument()
+    expect(screen.getAllByText('必打卡').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('选择池').length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: /12 月 22 日/ }))
+    expect(await screen.findByText('12 月 22 日 · 今天未完成')).toBeInTheDocument()
+  })
+
+  it('可从日报进入数学与英文详情', async () => {
+    const user = userEvent.setup()
+    await loginAndRender('/report')
+    expect(await screen.findByText('数学与今日挑战')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /数学与今日挑战/ }))
+    await user.click(await screen.findByRole('button', { name: /彩笔分组/ }))
+    expect(await screen.findByText(/老师把 24 盒彩笔/)).toBeInTheDocument()
+    expect(screen.getByText('提示 2 次')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: '返回日报' }))
+    await user.click(await screen.findByRole('button', { name: /英文跟读/ }))
+    await user.click(await screen.findByRole('button', { name: /I usually get up at seven/ }))
+    expect(await screen.findByText('本次没有可信分数。')).toBeInTheDocument()
+    expect(screen.queryByText(/准确度/)).not.toBeInTheDocument()
+  })
+})

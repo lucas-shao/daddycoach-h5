@@ -49,11 +49,14 @@ export type AiDegrade = {
 }
 
 export type CheckInSummary = {
-  status: 'checked_in' | 'incomplete' | 'rest' | 'unscheduled'
+  status: 'checked_in' | 'completed' | 'incomplete' | 'pending' | 'partial' | 'explained' | 'rest' | 'unscheduled' | 'unplanned'
   completedAt: string | null
+  checkedInAt?: string | null
   streakDays: number
-  planDone: number
-  planTotal: number
+  planDone?: number
+  planTotal?: number
+  plannedCount?: number
+  completedCount?: number
 }
 
 export type WeeklyPlanSummary = {
@@ -111,16 +114,22 @@ export type ChallengeSummary = {
 }
 
 export type MathSummaryDto = {
-  tutoringCount: number
-  variantFirstTry: string | null
-  stuckPoint: string | null
-  detail: string | null
+  tutoringCount?: number
+  sessions?: number
+  variantFirstTry?: string | null
+  firstIndependentCorrectRate?: string | null
+  stuckPoint?: string | null
+  detail?: string | null
+  items?: Array<{ sessionId: string; title?: string | null }>
 }
 
 export type EnglishSummaryDto = {
-  sentenceCount: number
-  retryWords: string[]
-  detail: string | null
+  sentenceCount?: number
+  distinctSentences?: number
+  retryWords?: string[]
+  focusWords?: string[]
+  detail?: string | null
+  items?: Array<{ sessionId: string; title?: string | null }>
 }
 
 export type NoteContentType = 'TEXT' | 'VOICE' | 'TEXT_VOICE'
@@ -190,6 +199,14 @@ export type JobDto = {
   audioKey?: string
   mediaId?: string
   durationSec?: number
+  result?: {
+    audioKey?: string
+    mediaId?: string
+    durationSec?: number
+    status?: string
+  } | null
+  failureReason?: string | null
+  pollAfterMs?: number
 }
 
 export type PlaybackTicket = {
@@ -212,7 +229,7 @@ export type Capabilities = {
   dadNoteTranscriptionAvailable: boolean
 }
 
-export type CheckInStatus = CheckInSummary['status']
+export type CheckInStatus = 'checked_in' | 'incomplete' | 'rest' | 'unscheduled'
 
 export type IncompleteReason = {
   id: string
@@ -254,6 +271,11 @@ export type InterestItem = {
   deltaLabel: string | null
 }
 
+export type LearningSessionRef = {
+  id: string
+  title: string
+}
+
 export type MathSummary = {
   tutoringCount: number
   variantFirstTry: string | null
@@ -265,12 +287,14 @@ export type MathSummary = {
   masteredHint: string | null
   challengeRatio: string | null
   detail: string | null
+  sessions: LearningSessionRef[]
 }
 
 export type EnglishSummary = {
   sentenceCount: number
   retryWords: string[]
   detail: string | null
+  sessions: LearningSessionRef[]
 }
 
 export type DailyReport = {
@@ -314,6 +338,130 @@ export type AudioUploadResult = {
   audioKey: string
   mediaId: string
   durationSec: number
+}
+
+export type WeeklyPlanItem = {
+  id: string
+  activityTypeId: string
+  code: string
+  name: string
+  requirementType: 'MANDATORY' | 'OPTIONAL_POOL'
+  displayOrder: number
+  status: 'candidate' | 'pending' | 'completed' | 'removed'
+  locked: boolean
+}
+
+export type WeeklyPlanDay = {
+  businessDate: IsoDate
+  editable: boolean
+  isRestDay: boolean
+  items: WeeklyPlanItem[]
+  mandatoryCount: number
+  poolCount: number
+  expectedDrawCount: number
+}
+
+export type WeeklyPlan = {
+  weekStart: IsoDate
+  weekEnd: IsoDate
+  status: 'saved' | 'archived' | null
+  version: number
+  editable: boolean
+  days: WeeklyPlanDay[]
+}
+
+export type MathSolution = {
+  problemRestate: string | null
+  steps: Array<{ expression: string; reason: string; unit: string | null }>
+  finalAnswer: string | null
+  unit: string | null
+  check: string | null
+}
+
+export type MathVariantResult = {
+  id: string
+  question: string
+  firstTryCorrect: boolean | null
+  verdict: string | null
+}
+
+export type MathReportDetail = {
+  id: string
+  businessDate: IsoDate
+  questionText: string
+  stuckPoint: string | null
+  hintCount: number
+  status: string
+  unlocked: boolean
+  solution: MathSolution | null
+  variants: MathVariantResult[]
+}
+
+export type EnglishComparison = {
+  target: string
+  recognized: string
+  match: boolean
+}
+
+export type EnglishAttemptDetail = {
+  id: string
+  recognizedText: string | null
+  comparison: EnglishComparison[]
+  accuracy: number | null
+  previousAccuracy: number | null
+  recordingMediaId: string | null
+  durationSec: number | null
+  recordingDeleted: boolean
+}
+
+export type EnglishTargetDetail = {
+  id: string
+  text: string
+  attempts: EnglishAttemptDetail[]
+}
+
+export type EnglishReportDetail = {
+  id: string
+  businessDate: IsoDate
+  confirmedText: string
+  targets: EnglishTargetDetail[]
+}
+
+export type DeviceItem = {
+  id: string
+  deviceName: string
+  boundAt: string
+  lastSeenAt: string | null
+  revokedAt: string | null
+}
+
+export type PairingCode = {
+  pairingCode: string
+  expiresAt: string
+}
+
+export type ReminderSettings = {
+  enabled: boolean
+  firstTime: string
+  secondEnabled: boolean
+  secondTime: string | null
+  timezone: string
+  version: number
+}
+
+export type PrivacyConfirmation = {
+  privacyConfirmedAt: string
+}
+
+export type FamilyWipeResult = {
+  jobId: string | null
+  status: 'queued' | 'done'
+}
+
+export type VersionConflictData = {
+  currentVersion: number
+  serverBusinessDate: IsoDate | null
+  current: DadNoteDto | null
 }
 
 export const DEFAULT_CHILD_NICKNAME = '孩子'
