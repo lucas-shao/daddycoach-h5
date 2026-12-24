@@ -5,7 +5,7 @@ import { session } from '../../api/session'
 import { queryClient } from '../../app/queryClient'
 import { audioPlayer } from '../../audio/AudioPlayer'
 import { cancelRecording } from '../../audio/recorder'
-import { resolveChildNickname, resolveDadAvatar } from '../../api/validate'
+import { resolveDadAvatar } from '../../api/validate'
 import { useSession } from '../../app/useSession'
 import styles from './SettingsPage.module.css'
 
@@ -14,7 +14,6 @@ export function SettingsPage() {
   const current = useSession()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const nickname = resolveChildNickname(current.family)
   const avatar = resolveDadAvatar(current.family)
 
   async function onLogout() {
@@ -48,7 +47,7 @@ export function SettingsPage() {
           <img src={avatar} alt="" width={48} height={48} />
           <div>
             <b>家庭会话</b>
-            <p>当前关注：{nickname}</p>
+            <p>家庭留言与日报会话</p>
           </div>
         </div>
       </section>

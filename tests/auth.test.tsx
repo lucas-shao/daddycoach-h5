@@ -5,9 +5,8 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import { AppRoutes } from '../src/app/App'
 import { queryClient } from '../src/app/queryClient'
-import { login, fetchReport } from '../src/api/resources'
+import { fetchCsrf, fetchReport, fetchSession, login } from '../src/api/resources'
 import { session } from '../src/api/session'
-import { fetchSession } from '../src/api/resources'
 
 function renderApp(path = '/report') {
   return render(
@@ -35,10 +34,12 @@ describe('家庭口令登录与 401 过期', () => {
   })
 
   it('并发 401 只提升一次会话代次并清掉缓存', async () => {
+    const csrf = await fetchCsrf()
+    session.setCsrf(csrf.csrfToken)
+    await login('family-demo')
     const snapshot = await fetchSession()
-    session.setCsrf(snapshot.csrfToken)
-    const loggedIn = await login('family-demo')
-    session.applySession(loggedIn)
+    expect(snapshot).not.toBeNull()
+    session.applySession(snapshot!)
     queryClient.setQueryData(['report', session.epoch, '2026-12-23'], { date: '2026-12-23' })
 
     session.authenticated = false
@@ -52,7 +53,7 @@ describe('家庭口令登录与 401 过期', () => {
   })
 
   it('未登录读取日报会触发过期处理', async () => {
-    await expect(fetchReport('2026-12-23')).rejects.toMatchObject({ status: 401 })
+    await expect(fetchReport('2026-12-23')).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' })
     expect(session.authenticated).toBe(false)
   })
 })

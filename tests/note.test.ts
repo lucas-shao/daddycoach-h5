@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { countGraphemes, trimNoteText } from '../src/features/note/graphemes'
-import { fetchSession, login, putDadNote, fetchDadNote } from '../src/api/resources'
+import { fetchCsrf, fetchDadNote, fetchSession, login, putDadNote } from '../src/api/resources'
 import { session } from '../src/api/session'
 import { NOTE_TEXT_LIMIT } from '../src/api/types'
 
@@ -12,15 +12,16 @@ describe('120 字校验与留言发布', () => {
   })
 
   it('发布纯文字留言后可回读', async () => {
-    const anon = await fetchSession()
-    session.setCsrf(anon.csrfToken)
+    const csrf = await fetchCsrf()
+    session.setCsrf(csrf.csrfToken)
     const loggedIn = await login('family-demo')
-    session.applySession(loggedIn)
+    session.setCsrf(loggedIn.csrfToken)
+    const snapshot = await fetchSession()
+    session.applySession(snapshot!)
     const saved = await putDadNote(
       '2026-12-24',
       {
         version: 0,
-        contentType: 'TEXT',
         content: trimNoteText('  今天也辛苦了  '),
         transcribe: false,
       },

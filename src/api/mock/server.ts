@@ -1,15 +1,15 @@
-import { addCalendarDays } from '../dates'
 import { mockPassphrase } from '../mockMode'
 import { silentWavBlob, silentWavBytes } from './audio'
-import { MOCK_BUSINESS_DATE, buildMockReport, emptyNote, mockSession } from './data'
-import type { DadNote } from '../types'
+import { MOCK_BUSINESS_DATE, MOCK_TOMORROW, buildMockReport, mockFamilySettings, toNoteDto } from './data'
+import type { DadNoteDto } from '../types'
 
 type MockState = {
   authenticated: boolean
   csrf: string
-  notes: Map<string, DadNote>
+  notes: Map<string, DadNoteDto>
   audio: Map<string, { bytes: Uint8Array; durationSec: number }>
   loginFailures: number
+  idempotency: Map<string, { status: number; body: unknown }>
 }
 
 const state: MockState = {
@@ -18,6 +18,7 @@ const state: MockState = {
   notes: new Map(),
   audio: new Map(),
   loginFailures: 0,
+  idempotency: new Map(),
 }
 
 export function resetMockServer(): void {
@@ -26,23 +27,31 @@ export function resetMockServer(): void {
   state.notes = new Map()
   state.audio = new Map()
   state.loginFailures = 0
+  state.idempotency = new Map()
 }
 
-function json(data: unknown, status = 200, headers?: HeadersInit): Response {
-  return new Response(JSON.stringify(data), {
+function requestId(): string {
+  return `mock-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+function ok(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify({ code: 'OK', message: 'ok', data, requestId: requestId() }), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  })
+}
+
+function fail(status: number, code: string, message: string, data?: unknown, headers?: HeadersInit): Response {
+  return new Response(JSON.stringify({ code, message, data, requestId: requestId() }), {
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
   })
 }
 
-function error(status: number, message: string, extra?: Record<string, unknown>): Response {
-  return json({ message, ...extra }, status)
-}
-
-function pathOf(input: RequestInfo | URL): string {
+function pathOf(input: RequestInfo | URL): { path: string; search: URLSearchParams } {
   const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   const url = new URL(raw, 'http://daddycoach.local')
-  return url.pathname.replace(/^\/api\/v1/, '')
+  return { path: url.pathname.replace(/^\/api\/v1/, ''), search: url.searchParams }
 }
 
 function methodOf(input: RequestInfo | URL, init?: RequestInit): string {
@@ -68,57 +77,72 @@ async function readJson(input: RequestInfo | URL, init?: RequestInit): Promise<R
 }
 
 function requireAuth(): Response | null {
-  if (!state.authenticated) return error(401, '未登录')
+  if (!state.authenticated) return fail(401, 'UNAUTHENTICATED', '未登录')
   return null
 }
 
-function requireCsrf(input: RequestInfo | URL, init?: RequestInit): Response | null {
+function requireWrite(input: RequestInfo | URL, init?: RequestInit): Response | null {
   const token = headerOf(input, init, 'X-CSRF-Token')
-  const requestId = headerOf(input, init, 'X-Client-Request-Id')
-  if (!token || token !== state.csrf) return error(403, 'CSRF 校验失败')
-  if (!requestId) return error(422, '缺少请求编号')
+  const key = headerOf(input, init, 'Idempotency-Key')
+  if (!token || token !== state.csrf) return fail(403, 'CSRF_INVALID', 'CSRF 校验失败')
+  if (!key) return fail(422, 'IDEMPOTENCY_REQUIRED', '缺少幂等键')
   return null
 }
 
 export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const path = pathOf(input)
+  const { path, search } = pathOf(input)
   const method = methodOf(input, init)
   if (import.meta.env.MODE !== 'test') {
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
 
+  if (path === '/auth/csrf' && method === 'GET') {
+    return ok({ csrfToken: state.csrf })
+  }
+
   if (path === '/auth/session' && method === 'GET') {
-    return json(mockSession(state.authenticated, state.csrf))
+    if (!state.authenticated) return fail(401, 'UNAUTHENTICATED', '未登录')
+    return ok({
+      csrfToken: state.csrf,
+      serverBusinessDate: MOCK_BUSINESS_DATE,
+      tomorrow: MOCK_TOMORROW,
+    })
   }
 
   if (path === '/auth/login' && method === 'POST') {
+    const writeError = requireWrite(input, init)
+    if (writeError) return writeError
     const body = await readJson(input, init)
     const passphrase = typeof body.passphrase === 'string' ? body.passphrase : ''
     if (state.loginFailures >= 8) {
-      return error(429, '尝试次数过多，请 30 秒后再试', { retryAfterSec: 30 })
+      return fail(429, 'RATE_LIMITED', '尝试次数过多，请 30 秒后再试', undefined, { 'Retry-After': '30' })
     }
     if (passphrase !== mockPassphrase()) {
       state.loginFailures += 1
-      return error(401, '口令无效，请重试')
+      return fail(401, 'UNAUTHENTICATED', '口令无效，请重试')
     }
     state.authenticated = true
     state.loginFailures = 0
     state.csrf = `mock-csrf-${Date.now()}`
-    return json(mockSession(true, state.csrf))
+    return ok({
+      csrfToken: state.csrf,
+      serverBusinessDate: MOCK_BUSINESS_DATE,
+      expiresAt: '2026-12-24T21:29:00+08:00',
+    })
   }
 
   if (path === '/auth/logout' && method === 'POST') {
-    const csrfError = requireCsrf(input, init)
-    if (csrfError) return csrfError
+    const writeError = requireWrite(input, init)
+    if (writeError) return writeError
     state.authenticated = false
     state.csrf = 'mock-csrf-anonymous'
-    return new Response(null, { status: 204 })
+    return ok({})
   }
 
-  if (path === '/family' && method === 'GET') {
+  if (path === '/family/settings' && method === 'GET') {
     const authError = requireAuth()
     if (authError) return authError
-    return json({ family: mockSession(true, state.csrf).family, capabilities: mockSession(true, state.csrf).capabilities })
+    return ok(mockFamilySettings)
   }
 
   const reportMatch = path.match(/^\/reports\/([^/]+)$/)
@@ -126,12 +150,11 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     const authError = requireAuth()
     if (authError) return authError
     const date = decodeURIComponent(reportMatch[1] ?? '')
-    if (date === '2026-12-19') {
-      return error(500, '日报暂时无法加载')
-    }
+    if (date === '2026-12-19') return fail(500, 'INTERNAL', '日报暂时无法加载')
     const report = buildMockReport(date)
-    if (!report) return error(404, '这一天还没有日报')
-    return json(report)
+    if (!report) return fail(404, 'NOT_FOUND', '这一天还没有日报')
+    const tomorrowNote = state.notes.get(MOCK_TOMORROW) ?? null
+    return ok({ ...report, tomorrowNote })
   }
 
   const noteMatch = path.match(/^\/dad-notes\/([^/]+)$/)
@@ -139,61 +162,71 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     const authError = requireAuth()
     if (authError) return authError
     const date = decodeURIComponent(noteMatch[1] ?? '')
-    return json(state.notes.get(date) ?? emptyNote(date))
+    return ok({ note: state.notes.get(date) ?? null, serverBusinessDate: MOCK_BUSINESS_DATE })
   }
 
   if (noteMatch && method === 'PUT') {
     const authError = requireAuth()
     if (authError) return authError
-    const csrfError = requireCsrf(input, init)
-    if (csrfError) return csrfError
+    const writeError = requireWrite(input, init)
+    if (writeError) return writeError
     const date = decodeURIComponent(noteMatch[1] ?? '')
-    const expected = addCalendarDays(MOCK_BUSINESS_DATE, 1)
-    if (date !== expected) return error(409, '已跨日，请重新编辑')
-    const body = await readJson(input, init)
-    const current = state.notes.get(date) ?? emptyNote(date)
-    if (typeof body.version === 'number' && body.version !== current.version) {
-      return error(409, '内容已更新，请核对后再提交')
+    if (date !== MOCK_TOMORROW) {
+      return fail(409, 'DATE_ROLLED_OVER', '已跨日，请重新编辑', { serverBusinessDate: MOCK_BUSINESS_DATE })
     }
-    const content = typeof body.content === 'string' ? body.content : null
+    const body = await readJson(input, init)
+    const current = state.notes.get(date) ?? null
+    const currentVersion = current?.version ?? 0
+    if (typeof body.version === 'number' && body.version !== currentVersion) {
+      return fail(409, 'VERSION_CONFLICT', '内容已更新，请核对后再提交', {
+        currentVersion,
+        serverBusinessDate: MOCK_BUSINESS_DATE,
+        current,
+      })
+    }
+    const content = typeof body.content === 'string' ? body.content.trim() : null
     const audioKey = typeof body.audioKey === 'string' ? body.audioKey : null
-    const contentType =
-      content && audioKey ? 'TEXT_VOICE' : audioKey ? 'VOICE' : content ? 'TEXT' : null
-    if (!contentType) return error(422, '请填写文字或录一段语音')
-    const saved: DadNote = {
+    if (!content && !audioKey) return fail(422, 'NOTE_EMPTY', '请填写文字或录一段语音')
+    if (content && [...content].length > 120) return fail(422, 'NOTE_TOO_LONG', '留言最多 120 字')
+    const saved = toNoteDto({
       targetDate: date,
-      version: current.version + 1,
-      contentType,
+      version: currentVersion + 1,
       content,
       audioKey,
       durationSec: audioKey ? (state.audio.get(audioKey)?.durationSec ?? 1) : null,
-      transcript: null,
-      published: true,
-    }
+    })
     state.notes.set(date, saved)
-    return json(saved)
+    return ok({ note: saved, serverBusinessDate: MOCK_BUSINESS_DATE })
   }
 
   if (noteMatch && method === 'DELETE') {
     const authError = requireAuth()
     if (authError) return authError
-    const csrfError = requireCsrf(input, init)
-    if (csrfError) return csrfError
+    const writeError = requireWrite(input, init)
+    if (writeError) return writeError
     const date = decodeURIComponent(noteMatch[1] ?? '')
+    const version = Number(search.get('version') ?? '0')
+    const current = state.notes.get(date)
+    if (current && current.version !== version) {
+      return fail(409, 'VERSION_CONFLICT', '内容已更新，请核对后再提交', {
+        currentVersion: current.version,
+        serverBusinessDate: MOCK_BUSINESS_DATE,
+        current,
+      })
+    }
     state.notes.delete(date)
-    return new Response(null, { status: 204 })
+    return ok({})
   }
 
   const audioMatch = path.match(/^\/dad-notes\/([^/]+)\/audio$/)
   if (audioMatch && method === 'POST') {
     const authError = requireAuth()
     if (authError) return authError
-    const csrfError = requireCsrf(input, init)
-    if (csrfError) return csrfError
+    const writeError = requireWrite(input, init)
+    if (writeError) return writeError
     const audioKey = `audio-${Date.now()}`
-    const bytes = silentWavBytes(2)
-    state.audio.set(audioKey, { bytes, durationSec: 2 })
-    return json({ audioKey, mediaId: audioKey, durationSec: 2 })
+    state.audio.set(audioKey, { bytes: silentWavBytes(2), durationSec: 2 })
+    return ok({ audioKey, mediaId: audioKey, durationSec: 2, status: 'ready' })
   }
 
   const voiceMatch = path.match(/^\/incomplete-reasons\/([^/]+)\/voice$/)
@@ -210,22 +243,36 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (playbackMatch && method === 'POST') {
     const authError = requireAuth()
     if (authError) return authError
-    const csrfError = requireCsrf(input, init)
-    if (csrfError) return csrfError
+    const writeError = requireWrite(input, init)
+    if (writeError) return writeError
     const id = decodeURIComponent(playbackMatch[1] ?? '')
     const stored = state.audio.get(id)
-    if (!stored) return error(404, '录音已失效')
-    return json({
-      url: `/api/v1/mock-media/${encodeURIComponent(id)}`,
+    if (!stored && id !== 'dad-avatar') return fail(403, 'MEDIA_NOT_ACCESSIBLE', '这段录音暂时无法播放')
+    const url = id === 'dad-avatar' ? '/dad.svg' : `/api/v1/media/${encodeURIComponent(id)}/content?ticket=mock`
+    return ok({
+      url,
+      audioUrl: url,
       expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      mediaType: id === 'dad-avatar' ? 'image/svg+xml' : 'audio/wav',
+      durationSec: stored?.durationSec ?? null,
     })
   }
 
-  const mediaMatch = path.match(/^\/mock-media\/([^/]+)$/)
-  if (mediaMatch && method === 'GET') {
-    const id = decodeURIComponent(mediaMatch[1] ?? '')
+  const mediaDelete = path.match(/^\/media\/([^/]+)$/)
+  if (mediaDelete && method === 'DELETE') {
+    const authError = requireAuth()
+    if (authError) return authError
+    const writeError = requireWrite(input, init)
+    if (writeError) return writeError
+    state.audio.delete(decodeURIComponent(mediaDelete[1] ?? ''))
+    return ok({})
+  }
+
+  const mediaContent = path.match(/^\/media\/([^/]+)\/content$/)
+  if (mediaContent && method === 'GET') {
+    const id = decodeURIComponent(mediaContent[1] ?? '')
     const stored = state.audio.get(id)
-    if (!stored) return error(404, '录音已失效')
+    if (!stored) return fail(410, 'MEDIA_EXPIRED', '播放地址已过期，请再试一次')
     const copy = new Uint8Array(stored.bytes.byteLength)
     copy.set(stored.bytes)
     return new Response(new Blob([copy.buffer], { type: 'audio/wav' }), {
@@ -238,8 +285,8 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (jobMatch && method === 'GET') {
     const authError = requireAuth()
     if (authError) return authError
-    return json({ id: decodeURIComponent(jobMatch[1] ?? ''), status: 'ready' })
+    return ok({ jobId: decodeURIComponent(jobMatch[1] ?? ''), status: 'succeeded' })
   }
 
-  return error(404, '接口不存在')
+  return fail(404, 'NOT_FOUND', '接口不存在')
 }

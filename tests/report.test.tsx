@@ -5,14 +5,17 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import { AppRoutes } from '../src/app/App'
 import { queryClient } from '../src/app/queryClient'
-import { fetchSession, login } from '../src/api/resources'
+import { fetchCsrf, fetchSession, hydrateFamily, login } from '../src/api/resources'
 import { session } from '../src/api/session'
 
 async function loginAndRender(path = '/report') {
-  const anon = await fetchSession()
-  session.setCsrf(anon.csrfToken)
+  const csrf = await fetchCsrf()
+  session.setCsrf(csrf.csrfToken)
   const loggedIn = await login('family-demo')
-  session.applySession(loggedIn)
+  session.setCsrf(loggedIn.csrfToken)
+  const snapshot = await fetchSession()
+  session.applySession(snapshot!)
+  await hydrateFamily()
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
@@ -44,5 +47,6 @@ describe('日期切换与日报渲染', () => {
     await user.click(screen.getByRole('button', { name: '前一天' }))
     expect(await screen.findByText('12 月 22 日 · 今天未完成')).toBeInTheDocument()
     expect(screen.queryByText('12 月 23 日 · 今天已打卡')).not.toBeInTheDocument()
+    expect(screen.getByText(/暂无练习结果/)).toBeInTheDocument()
   })
 })

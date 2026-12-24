@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchDadNote, putDadNote, uploadDadNoteAudio } from '../../api/resources'
-import { newClientRequestId } from '../../api/client'
+import { newIdempotencyKey } from '../../api/client'
 import { session } from '../../api/session'
 import { NOTE_AUDIO_MIN_SEC, NOTE_TEXT_LIMIT } from '../../api/types'
 import { audioPlayer } from '../../audio/AudioPlayer'
@@ -203,20 +203,18 @@ export function NoteEditor({ targetDate, expanded, onExpandedChange, whisperEnab
     try {
       let audioKey = keepAudioKey ?? undefined
       if (phase.kind === 'preview') {
-        const uploaded = await uploadDadNoteAudio(targetDate, phase.blob, newClientRequestId())
+        const uploaded = await uploadDadNoteAudio(targetDate, phase.blob, newIdempotencyKey())
         audioKey = uploaded.audioKey
       }
-      const contentType = trimmed && audioKey ? 'TEXT_VOICE' : audioKey ? 'VOICE' : 'TEXT'
       const saved = await putDadNote(
         targetDate,
         {
           version: published?.version ?? 0,
-          contentType,
           content: trimmed || undefined,
           audioKey,
           transcribe: whisperEnabled ? draft.transcribe : false,
         },
-        newClientRequestId(),
+        newIdempotencyKey(),
       )
       await queryClient.invalidateQueries({ queryKey: ['dad-note', session.epoch, targetDate] })
       setAudioOverride(saved.audioKey)
@@ -277,7 +275,7 @@ export function NoteEditor({ targetDate, expanded, onExpandedChange, whisperEnab
               自动转写
             </label>
           ) : null}
-          {published?.transcript ? <p className={styles.transcript}>{published.transcript}</p> : null}
+          {published?.transcript?.trim() ? <p className={styles.transcript}>{published.transcript}</p> : null}
           {fallback ? <p className={styles.fallback}>{fallback}</p> : null}
           {phase.kind === 'requesting' ? <p className={styles.fallback}>等待麦克风授权</p> : null}
           {phase.kind === 'recording' ? (

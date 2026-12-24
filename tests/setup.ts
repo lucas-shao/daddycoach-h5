@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { resetMockServer } from '../src/api/mock/server'
+import { resetReportSnapshots } from '../src/api/resources'
 import { session } from '../src/api/session'
 import { queryClient } from '../src/app/queryClient'
 import { audioPlayer } from '../src/audio/AudioPlayer'
@@ -42,12 +43,19 @@ class FakeAudio {
 
 beforeEach(() => {
   resetMockServer()
+  resetReportSnapshots()
   session.epoch = 0
   session.csrf = null
   session.authenticated = false
   session.businessDate = null
-  session.family = { dadAvatarUrl: null, childNickname: null }
-  session.capabilities = { whisper: false }
+  session.tomorrow = null
+  session.family = {
+    dadAvatarUrl: null,
+    childNickname: null,
+    settingsVersion: 0,
+    dadNoteTranscriptionAvailable: false,
+  }
+  session.capabilities = { whisper: false, dadNoteTranscriptionAvailable: false }
   session.resetExpireLock()
   queryClient.clear()
   vi.stubGlobal('Audio', FakeAudio)

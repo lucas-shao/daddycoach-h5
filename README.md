@@ -40,20 +40,21 @@ npm run preview
 | `VITE_API_BASE` | 后端源站，留空则请求同源 `/api/v1` |
 | `VITE_MOCK_PASSPHRASE` | Mock 口令，默认 `family-demo` |
 
-前端不保存会话 Cookie，不把口令写入 `localStorage`。写请求预留 `X-CSRF-Token` 与 `X-Client-Request-Id`。
+前端不读取 `DC_SESSION` Cookie，不把口令写入 `localStorage`。所有写请求携带 `X-CSRF-Token` 与 `Idempotency-Key`。
 
 ## 接口对齐
 
-`src/api/` 按技术方案中的 PRD 3.15 / 4.5.7 / 4.8 预留路径、DTO、校验和错误映射。后端 `api-contract-v1.md` 落盘后，只需调整适配层。
+`src/api/` 已按阶段 0 锁定契约实现统一信封、鉴权、家庭配置、日报、留言与媒体播放。
 
-当前预留：
+- 登录前 `GET /auth/csrf`，登录 `POST /auth/login`，复验 `GET /auth/session`
+- 家庭配置 `GET /family/settings`，头像经 `POST /media/{mediaId}/playback`
+- 日报 `GET /reports/{date}`，同日刷新按 `sourceVersion` 丢弃迟到旧快照
+- 留言 `GET/PUT /dad-notes/{date}`，删除 `DELETE /dad-notes/{date}?version=`
+- 语音 `POST /dad-notes/{date}/audio`，原声 `GET /incomplete-reasons/{id}/voice`
 
-- `POST /auth/login`、`POST /auth/logout`、`GET /auth/session`
-- `GET /reports/{date}`
-- `GET/PUT/DELETE /dad-notes/{date}`、`POST /dad-notes/{date}/audio`
-- `GET /incomplete-reasons/{id}/voice`、`POST /media/{id}/playback`
+明天日期只使用服务端 `tomorrow`。爸爸头像缺失时兜底 `/dad.svg`。自动转写开关仅在 `dadNoteTranscriptionAvailable === true` 时展示，转写区仅在非空白 `transcript` 时渲染。
 
-家庭头像与女儿昵称读取 `family.dadAvatarUrl`、`family.childNickname`，缺失时分别兜底 `/dad.svg` 与「孩子」。爸爸留言默认隐藏自动转写开关；仅当 `capabilities.whisper === true` 时展示，且仅在后端返回非空 `transcript` 时展示转写区。
+H02 预留端点见 `src/api/h02.ts`。
 
 ## 脚本
 
@@ -66,4 +67,4 @@ npm run build
 
 ## 验证边界
 
-当前可用 Mock 在 Chromium 中预览登录、日报、留言和录音降级。真机 iOS Safari / 微信录音、真实 Cookie 鉴权与短效媒体地址，需等后端契约落盘后联调。
+当前可用 Mock 在 Chromium 中预览登录、日报、留言和录音降级。真机 iOS Safari / 微信录音、真实 `DC_SESSION` Cookie 与短效媒体地址，需与后端联调。

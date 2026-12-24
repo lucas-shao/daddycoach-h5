@@ -8,9 +8,17 @@ export type SessionView = {
   csrf: string | null
   authenticated: boolean
   businessDate: string | null
+  tomorrow: string | null
   family: FamilyConfig
   capabilities: Capabilities
   version: number
+}
+
+const emptyFamily: FamilyConfig = {
+  dadAvatarUrl: null,
+  childNickname: null,
+  settingsVersion: 0,
+  dadNoteTranscriptionAvailable: false,
 }
 
 class SessionStore {
@@ -18,8 +26,9 @@ class SessionStore {
   csrf: string | null = null
   authenticated = false
   businessDate: string | null = null
-  family: FamilyConfig = { dadAvatarUrl: null, childNickname: null }
-  capabilities: Capabilities = { whisper: false }
+  tomorrow: string | null = null
+  family: FamilyConfig = { ...emptyFamily }
+  capabilities: Capabilities = { whisper: false, dadNoteTranscriptionAvailable: false }
   version = 0
   private expireHandlers = new Set<ExpireHandler>()
   private listeners = new Set<Listener>()
@@ -31,6 +40,7 @@ class SessionStore {
       csrf: this.csrf,
       authenticated: this.authenticated,
       businessDate: this.businessDate,
+      tomorrow: this.tomorrow,
       family: this.family,
       capabilities: this.capabilities,
       version: this.version,
@@ -56,18 +66,18 @@ class SessionStore {
     this.emit()
   }
 
-  applySession(input: {
-    csrfToken: string
-    businessDate: string
-    family: FamilyConfig
-    capabilities: Capabilities
-  }): void {
+  applySession(input: { csrfToken: string; serverBusinessDate: string; tomorrow: string }): void {
     this.csrf = input.csrfToken
-    this.businessDate = input.businessDate
-    this.family = input.family
-    this.capabilities = input.capabilities
+    this.businessDate = input.serverBusinessDate
+    this.tomorrow = input.tomorrow
     this.authenticated = true
     this.expiring = false
+    this.emit()
+  }
+
+  applyFamily(family: FamilyConfig, capabilities: Capabilities): void {
+    this.family = family
+    this.capabilities = capabilities
     this.emit()
   }
 
@@ -75,8 +85,9 @@ class SessionStore {
     this.authenticated = false
     this.csrf = null
     this.businessDate = null
-    this.family = { dadAvatarUrl: null, childNickname: null }
-    this.capabilities = { whisper: false }
+    this.tomorrow = null
+    this.family = { ...emptyFamily }
+    this.capabilities = { whisper: false, dadNoteTranscriptionAvailable: false }
     this.emit()
   }
 
@@ -89,8 +100,9 @@ class SessionStore {
     this.authenticated = false
     this.csrf = null
     this.businessDate = null
-    this.family = { dadAvatarUrl: null, childNickname: null }
-    this.capabilities = { whisper: false }
+    this.tomorrow = null
+    this.family = { ...emptyFamily }
+    this.capabilities = { whisper: false, dadNoteTranscriptionAvailable: false }
     for (const handler of this.expireHandlers) {
       handler()
     }

@@ -1,8 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchReport } from '../../api/resources'
-import { addCalendarDays, formatSyncLabel, isIsoDate, targetDateFromBusiness } from '../../api/dates'
+import { addCalendarDays, formatSyncLabel, isIsoDate } from '../../api/dates'
 import { session } from '../../api/session'
 import { resolveDadAvatar } from '../../api/validate'
 import { useSession } from '../../app/useSession'
@@ -42,10 +42,7 @@ export function ReportPage() {
     enabled: Boolean(date),
   })
 
-  const targetDate = useMemo(
-    () => (businessDate ? targetDateFromBusiness(businessDate) : null),
-    [businessDate],
-  )
+  const targetDate = current.tomorrow
 
   function go(next: string) {
     if (!businessDate) return
@@ -99,6 +96,11 @@ export function ReportPage() {
   return (
     <div className={styles.page}>
       <Shell avatar={resolveDadAvatar(current.family)} syncedAt={report.syncedAt}>
+        {report.aiNotice ? (
+          <section className={styles.card}>
+            <p className={styles.muted}>{report.aiNotice}</p>
+          </section>
+        ) : null}
         <section className={`${styles.card} ${styles.summary}`}>
           <h2>
             {report.dateLabel} · {report.checkInLabel}
@@ -145,7 +147,11 @@ export function ReportPage() {
               <p className={styles.mutedSmall}>
                 {reason.time} · {reason.itemName} · 已说明原因
               </p>
-              <p className={styles.quote}>“{reason.transcriptText}”</p>
+              {reason.contentDeleted ? (
+                <p className={styles.muted}>说明内容已到期或删除。</p>
+              ) : (
+                <p className={styles.quote}>“{reason.transcriptText}”</p>
+              )}
               <div className={styles.voiceRow}>
                 {reason.hasVoice && reason.durationSec ? (
                   <VoiceBar resourceId={reason.id} durationSec={reason.durationSec} waveform={reason.waveform} />
@@ -236,7 +242,8 @@ export function ReportPage() {
               <IconChevronRight />
             </button>
             <p>
-              辅导 {report.math.tutoringCount} 题 · 即时变式首次独立答对 {report.math.variantFirstTry}
+              辅导 {report.math.tutoringCount} 题 · 即时变式首次独立答对{' '}
+              {report.math.variantFirstTry ?? '暂无练习结果'}
             </p>
             {report.math.stuckPoint ? <p className={styles.stuck}>卡点 {report.math.stuckPoint}</p> : null}
             <p className={styles.line}>
@@ -302,7 +309,7 @@ export function ReportPage() {
           targetDate={targetDate}
           expanded={editorOpen}
           onExpandedChange={setEditorOpen}
-          whisperEnabled={current.capabilities.whisper}
+          whisperEnabled={current.capabilities.dadNoteTranscriptionAvailable}
         />
       ) : null}
     </div>

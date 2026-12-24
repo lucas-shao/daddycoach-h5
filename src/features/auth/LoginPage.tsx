@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { fetchSession, login } from '../../api/resources'
+import { fetchCsrf, fetchSession, hydrateFamily, login } from '../../api/resources'
 import { session } from '../../api/session'
 import { ApiError } from '../../api/errors'
 import { sanitizeReturnPath } from '../../app/safeRedirect'
@@ -17,17 +17,20 @@ export function LoginPage() {
 
   useEffect(() => {
     session.resetExpireLock()
-    void fetchSession()
-      .then((snapshot) => {
-        session.setCsrf(snapshot.csrfToken)
-        if (snapshot.authenticated) {
+    void (async () => {
+      try {
+        const csrf = await fetchCsrf()
+        session.setCsrf(csrf.csrfToken)
+        const snapshot = await fetchSession()
+        if (snapshot) {
           session.applySession(snapshot)
+          await hydrateFamily()
           navigate(from, { replace: true })
         }
-      })
-      .catch(() => {
+      } catch {
         // 登录页允许在会话探测失败时继续输入口令
-      })
+      }
+    })()
   }, [from, navigate])
 
   async function onSubmit(event: FormEvent) {
@@ -37,16 +40,24 @@ export function LoginPage() {
     setError(null)
     try {
       if (!session.csrf) {
-        const snapshot = await fetchSession()
-        session.setCsrf(snapshot.csrfToken)
+        const csrf = await fetchCsrf()
+        session.setCsrf(csrf.csrfToken)
       }
-      const snapshot = await login(passphrase)
+      const loggedIn = await login(passphrase)
+      session.setCsrf(loggedIn.csrfToken)
+      const snapshot = await fetchSession()
+      if (!snapshot) {
+        throw new ApiError(401, '口令无效，请重试', 'UNAUTHENTICATED')
+      }
       session.applySession(snapshot)
+      await hydrateFamily()
       setPassphrase('')
       navigate(from, { replace: true })
     } catch (err) {
-      if (err instanceof ApiError && err.status === 429) {
+      if (err instanceof ApiError && (err.status === 429 || err.code === 'RATE_LIMITED')) {
         setError(err.message)
+      } else if (err instanceof ApiError && err.code === 'CSRF_INVALID') {
+        setError('登录校验失败，请重试')
       } else {
         setError('口令无效，请重试')
       }

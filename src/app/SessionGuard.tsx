@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { fetchSession } from '../api/resources'
+import { fetchCsrf, fetchSession, hydrateFamily } from '../api/resources'
 import { session } from '../api/session'
 import { queryClient } from './queryClient'
 import { audioPlayer } from '../audio/AudioPlayer'
@@ -27,15 +27,19 @@ export function SessionGuard({ children }: { children: ReactNode }) {
     let cancelled = false
     async function verify() {
       try {
+        const csrf = await fetchCsrf()
+        if (cancelled) return
+        session.setCsrf(csrf.csrfToken)
         const snapshot = await fetchSession()
         if (cancelled) return
-        session.setCsrf(snapshot.csrfToken)
-        if (!snapshot.authenticated) {
+        if (!snapshot) {
           setAllowed(false)
           setReady(true)
           return
         }
         session.applySession(snapshot)
+        await hydrateFamily()
+        if (cancelled) return
         setAllowed(true)
         setReady(true)
       } catch {
