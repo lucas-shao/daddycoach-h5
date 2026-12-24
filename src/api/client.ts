@@ -100,12 +100,13 @@ export async function apiJson<T>(path: string, init: ApiRequestInit = {}): Promi
   }
   const body = (await res.json()) as ApiEnvelope<T> | T
   if (init.skipEnvelope) return body as T
-  if (!body || typeof body !== 'object' || !('code' in body) || !('data' in body)) {
+  if (!body || typeof body !== 'object' || !('code' in body)) {
     throw new ApiError(500, '响应信封无效')
   }
   const envelope = body as ApiEnvelope<T>
   if (envelope.code !== 'OK') {
     throw new ApiError(res.status, messageForCode(envelope.code, envelope.message), envelope.code, null, envelope.data)
   }
-  return envelope.data
+  // 真实后端 NON_NULL 会省略 data:null，例如 logout / delete。
+  return ('data' in envelope ? envelope.data : null) as T
 }

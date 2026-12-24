@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest'
+import { adaptReport, mergeWeeklyPlanIntoReport, sameOriginMediaUrl } from '../src/api/adapt'
+import { parseEnglishDetail, parseMathDetail, parseReport } from '../src/api/validate'
+import type { ReportDto, WeeklyPlan } from '../src/api/types'
+
+const realReport = {
+  businessDate: '2026-12-24',
+  serverBusinessDate: '2026-12-24',
+  tomorrow: '2026-12-25',
+  checkInSummary: {
+    status: 'explained',
+    plannedCount: 4,
+    completedCount: 2,
+    streakDays: 0,
+  },
+  weeklyPlanSummary: {
+    weekStart: '2026-12-21',
+    completedToDate: 2,
+    plannedToDate: 4,
+    days: [
+      { status: 'rest', businessDate: '2026-12-21' },
+      { status: 'rest', businessDate: '2026-12-22' },
+      { status: 'rest', businessDate: '2026-12-23' },
+      { status: 'explained', businessDate: '2026-12-24' },
+      { status: 'future', businessDate: '2026-12-25' },
+      { status: 'future', businessDate: '2026-12-26' },
+      { status: 'future', businessDate: '2026-12-27' },
+    ],
+    saved: true,
+  },
+  activitySummary: [
+    {
+      name: '钢琴',
+      value: 25,
+      unit: '分钟',
+      isBreakthrough: false,
+      completedAt: '2026-12-24T23:38:36+08:00',
+    },
+  ],
+  pbEvents: [],
+  optionalAssignmentSummary: { completed: 0, swapped: false, assigned: ['跳绳'] },
+  incompleteReasons: [
+    {
+      id: 'reason-1',
+      items: ['数学', '英文'],
+      createdAt: '2026-12-24T23:38:36+08:00',
+      transcript: '今天下课晚了',
+      hasVoice: true,
+      durationSec: 0,
+      completedLater: false,
+      contentDeleted: false,
+    },
+  ],
+  challengeSummary: { firstCorrect: 0, mastered: 0, total: 0, completed: 0 },
+  mathSummary: { sessions: 1, items: [{ sessionId: 'math-1' }] },
+  englishSummary: { distinctSentences: 1, rereads: 0, focusWords: ['usually'], items: [{ sessionId: 'eng-1' }] },
+  summary: '今天按计划完成了练习',
+  attentionItems: [{ text: '可以再看看今天的数学卡点。', factRefs: [1] }],
+  dadNote: null,
+  tomorrowNote: null,
+  aiService: { status: 'ok' },
+  dadNoteTranscriptionAvailable: false,
+  generatedAt: '2026-12-24T23:38:36+08:00',
+  sourceVersion: 7,
+} as unknown as ReportDto
+
+describe('真实后端契约适配', () => {
+  it('把 daddycoach-server 日报字段映射到页面模型', () => {
+    const view = adaptReport(parseReport(realReport))
+    expect(view.checkInLabel).toBe('今天已说明')
+    expect(view.planDone).toBe(2)
+    expect(view.planTotal).toBe(4)
+    expect(view.plan.weekDone).toBe(2)
+    expect(view.plan.weekTotal).toBe(4)
+    expect(view.plan.choiceLabel).toBe('跳绳')
+    expect(view.weekDays[0]?.date).toBe('2026-12-21')
+    expect(view.interests[0]?.result).toBe('25 分钟')
+    expect(view.interests[0]?.kind).toBe('piano')
+    expect(view.focusTips).toEqual(['可以再看看今天的数学卡点。'])
+    expect(view.english?.retryWords).toEqual(['usually'])
+    expect(view.incompleteReasons[0]?.hasVoice).toBe(true)
+  })
+
+  it('用周计划补齐今日必打卡项目', () => {
+    const view = adaptReport(parseReport(realReport))
+    const plan: WeeklyPlan = {
+      weekStart: '2026-12-21',
+      weekEnd: '2026-12-27',
+      status: 'saved',
+      version: 1,
+      editable: true,
+      days: [
+        {
+          businessDate: '2026-12-24',
+          editable: true,
+          isRestDay: false,
+          items: [
+            {
+              id: 'i1',
+              activityTypeId: 't1',
+              code: 'piano',
+              name: '钢琴',
+              requirementType: 'MANDATORY',
+              displayOrder: 1,
+              status: 'completed',
+              locked: false,
+            },
+            {
+              id: 'i2',
+              activityTypeId: 't2',
+              code: 'math',
+              name: '数学',
+              requirementType: 'MANDATORY',
+              displayOrder: 2,
+              status: 'pending',
+              locked: false,
+            },
+          ],
+          mandatoryCount: 2,
+          poolCount: 0,
+          expectedDrawCount: 0,
+        },
+      ],
+    }
+    const merged = mergeWeeklyPlanIntoReport(view, plan, realReport)
+    expect(merged.plan.mustItems).toEqual(['钢琴', '数学'])
+    expect(merged.plan.mustDone).toBe(1)
+    expect(merged.plan.mustTotal).toBe(2)
+  })
+
+  it('数学详情接受 sessionId，英文详情把 attempts 归到 target', () => {
+    const math = parseMathDetail({
+      sessionId: 'math-1',
+      businessDate: '2026-12-24',
+      questionText: '6 盒彩笔',
+      hintCount: 0,
+      unlocked: true,
+      solution: { problemRestate: '彩笔', steps: [], finalAnswer: '18', unit: '支', check: null },
+    })
+    expect(math.id).toBe('math-1')
+    const english = parseEnglishDetail({
+      sessionId: 'eng-1',
+      businessDate: '2026-12-24',
+      confirmedText: 'I usually get up at seven.',
+      targets: [{ id: 'tgt-1', text: 'I usually get up at seven.' }],
+      attempts: [
+        {
+          id: 'att-1',
+          targetId: 'tgt-1',
+          recognizedText: 'I usual get up at seven',
+          recordingId: 'media-1',
+          durationMs: 2000,
+          accuracy: null,
+        },
+      ],
+    })
+    expect(english.id).toBe('eng-1')
+    expect(english.targets[0]?.attempts[0]?.recordingMediaId).toBe('media-1')
+    expect(english.targets[0]?.attempts[0]?.durationSec).toBe(2)
+  })
+
+  it('把后端绝对播放地址改写成同源路径', () => {
+    expect(
+      sameOriginMediaUrl({
+        url: 'https://daddycoach.me/api/v1/media/abc/content?ticket=xyz',
+        audioUrl: 'https://daddycoach.me/api/v1/media/abc/content?ticket=xyz',
+      }),
+    ).toBe('/api/v1/media/abc/content?ticket=xyz')
+  })
+})

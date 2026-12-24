@@ -1,6 +1,7 @@
 import { api, apiJson, newIdempotencyKey } from './client'
 import { endpoints } from './endpoints'
-import { adaptFamilySettings, adaptNote, adaptReport, defaultAvatarUrl } from './adapt'
+import { adaptFamilySettings, adaptNote, adaptReport, defaultAvatarUrl, mergeWeeklyPlanIntoReport, sameOriginMediaUrl } from './adapt'
+import { mondayOfWeek } from './dates'
 import {
   parseCsrf,
   parseDadNotePayload,
@@ -84,7 +85,7 @@ export async function hydrateFamily(): Promise<void> {
   if (settings.dadAvatar?.mediaId) {
     try {
       const ticket = await fetchPlaybackTicket(settings.dadAvatar.mediaId)
-      avatarUrl = ticket.url || ticket.audioUrl
+      avatarUrl = sameOriginMediaUrl(ticket)
     } catch {
       avatarUrl = defaultAvatarUrl()
     }
@@ -98,7 +99,15 @@ export async function hydrateFamily(): Promise<void> {
 export async function fetchReport(date: string, signal?: AbortSignal): Promise<DailyReport> {
   const data = await apiJson<unknown>(endpoints.report(date), { signal })
   const dto = parseReport(data)
-  const adapted = adaptReport(dto)
+  let adapted = adaptReport(dto)
+  if (!Array.isArray(dto.weeklyPlanSummary?.mustItems)) {
+    try {
+      const plan = await fetchWeeklyPlan(mondayOfWeek(dto.businessDate), signal)
+      adapted = mergeWeeklyPlanIntoReport(adapted, plan, dto)
+    } catch {
+      // 周计划详情缺失时仍展示日报事实卡
+    }
+  }
   const cached = reportSnapshots.get(date)
   if (cached && adapted.sourceVersion < cached.sourceVersion) {
     return cached
@@ -203,10 +212,12 @@ export async function fetchIncompleteVoice(id: string, signal?: AbortSignal): Pr
 }
 
 export async function fetchPlaybackTicket(mediaId: string): Promise<PlaybackTicket> {
-  return apiJson<PlaybackTicket>(endpoints.mediaPlayback(mediaId), {
+  const ticket = await apiJson<PlaybackTicket>(endpoints.mediaPlayback(mediaId), {
     method: 'POST',
     idempotencyKey: newIdempotencyKey(),
   })
+  const url = sameOriginMediaUrl(ticket)
+  return { ...ticket, url, audioUrl: url }
 }
 
 export async function fetchDevices(signal?: AbortSignal): Promise<DeviceItem[]> {

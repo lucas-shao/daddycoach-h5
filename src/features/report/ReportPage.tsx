@@ -171,8 +171,8 @@ export function ReportPage() {
                 <p className={styles.quote}>“{reason.transcriptText}”</p>
               )}
               <div className={styles.voiceRow}>
-                {reason.hasVoice && reason.durationSec ? (
-                  <VoiceBar resourceId={reason.id} durationSec={reason.durationSec} waveform={reason.waveform} />
+                {reason.hasVoice ? (
+                  <VoiceBar resourceId={reason.id} durationSec={reason.durationSec ?? 0} waveform={reason.waveform} />
                 ) : null}
                 <button className={styles.reply} type="button" onClick={() => setEditorOpen(true)}>
                   <IconMail /> 回应她

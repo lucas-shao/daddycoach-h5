@@ -110,28 +110,117 @@ export function parseWeeklyPlan(value: unknown): WeeklyPlan {
   return record as unknown as WeeklyPlan
 }
 
+function asOptionalString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
+function parseMathSolution(value: unknown): MathReportDetail['solution'] {
+  if (!value || typeof value !== 'object') return null
+  const record = value as Record<string, unknown>
+  const steps = Array.isArray(record.steps)
+    ? record.steps
+        .filter((step): step is Record<string, unknown> => Boolean(step) && typeof step === 'object')
+        .map((step) => ({
+          expression: typeof step.expression === 'string' ? step.expression : '',
+          reason: typeof step.reason === 'string' ? step.reason : '',
+          unit: typeof step.unit === 'string' ? step.unit : null,
+        }))
+    : []
+  return {
+    problemRestate: asOptionalString(record.problemRestate),
+    steps,
+    finalAnswer: asOptionalString(record.finalAnswer),
+    unit: asOptionalString(record.unit),
+    check: asOptionalString(record.check),
+  }
+}
+
 export function parseMathDetail(value: unknown): MathReportDetail {
   const record = asRecord(value, '数学详情')
+  const id = typeof record.id === 'string' ? record.id : typeof record.sessionId === 'string' ? record.sessionId : ''
+  if (!id) throw new ApiError(500, '数学会话 缺失')
+  const stuck =
+    asOptionalString(record.stuckPoint) ??
+    asOptionalString(record.difficultyPoint) ??
+    asOptionalString(record.stuckPoints)
   return {
-    id: asString(record.id, '数学会话'),
+    id,
     businessDate: typeof record.businessDate === 'string' ? record.businessDate : '',
     questionText: typeof record.questionText === 'string' ? record.questionText : '',
-    stuckPoint: typeof record.stuckPoint === 'string' ? record.stuckPoint : typeof record.difficultyPoint === 'string' ? record.difficultyPoint : null,
+    stuckPoint: stuck,
     hintCount: typeof record.hintCount === 'number' ? record.hintCount : typeof record.hintLevel === 'number' ? record.hintLevel : 0,
     status: typeof record.status === 'string' ? record.status : 'COMPLETED',
     unlocked: record.unlocked === true || Boolean(record.solution),
-    solution: record.solution && typeof record.solution === 'object' ? (record.solution as MathReportDetail['solution']) : null,
+    solution: parseMathSolution(record.solution),
     variants: Array.isArray(record.variants) ? (record.variants as MathReportDetail['variants']) : [],
+  }
+}
+
+function parseComparison(value: unknown): EnglishReportDetail['targets'][number]['attempts'][number]['comparison'] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .map((item) => ({
+      target: typeof item.target === 'string' ? item.target : '',
+      recognized: typeof item.recognized === 'string' ? item.recognized : '',
+      match: item.match === true,
+    }))
+}
+
+function parseEnglishAttempt(value: unknown): EnglishReportDetail['targets'][number]['attempts'][number] | null {
+  if (!value || typeof value !== 'object') return null
+  const record = value as Record<string, unknown>
+  if (typeof record.id !== 'string') return null
+  const durationMs = typeof record.durationMs === 'number' ? record.durationMs : null
+  const recordingMediaId =
+    typeof record.recordingMediaId === 'string'
+      ? record.recordingMediaId
+      : typeof record.recordingId === 'string'
+        ? record.recordingId
+        : null
+  return {
+    id: record.id,
+    recognizedText: typeof record.recognizedText === 'string' ? record.recognizedText : null,
+    comparison: parseComparison(record.comparison ?? record.alignment),
+    accuracy: typeof record.accuracy === 'number' ? record.accuracy : null,
+    previousAccuracy: typeof record.previousAccuracy === 'number' ? record.previousAccuracy : null,
+    recordingMediaId,
+    durationSec:
+      typeof record.durationSec === 'number' ? record.durationSec : durationMs == null ? null : durationMs / 1000,
+    recordingDeleted: record.recordingDeleted === true || !recordingMediaId,
   }
 }
 
 export function parseEnglishDetail(value: unknown): EnglishReportDetail {
   const record = asRecord(value, '英文详情')
+  const id = typeof record.id === 'string' ? record.id : typeof record.sessionId === 'string' ? record.sessionId : ''
+  if (!id) throw new ApiError(500, '英文会话 缺失')
+  const rawTargets = Array.isArray(record.targets) ? record.targets : []
+  const rawAttempts = Array.isArray(record.attempts) ? record.attempts : []
+  const targets = rawTargets
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .map((target) => {
+      const nested = Array.isArray(target.attempts) ? target.attempts : []
+      const attemptsSource =
+        nested.length > 0
+          ? nested
+          : rawAttempts.filter(
+              (attempt) =>
+                attempt &&
+                typeof attempt === 'object' &&
+                (attempt as { targetId?: unknown }).targetId === target.id,
+            )
+      return {
+        id: typeof target.id === 'string' ? target.id : '',
+        text: typeof target.text === 'string' ? target.text : '',
+        attempts: attemptsSource.map(parseEnglishAttempt).filter((item): item is NonNullable<typeof item> => Boolean(item)),
+      }
+    })
   return {
-    id: asString(record.id, '英文会话'),
+    id,
     businessDate: typeof record.businessDate === 'string' ? record.businessDate : '',
     confirmedText: typeof record.confirmedText === 'string' ? record.confirmedText : '',
-    targets: Array.isArray(record.targets) ? (record.targets as EnglishReportDetail['targets']) : [],
+    targets,
   }
 }
 
@@ -176,10 +265,14 @@ export function parseJob(value: unknown): JobDto {
 
 export function parseVersionConflict(value: unknown): VersionConflictData {
   const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  const current =
+    record.current && typeof record.current === 'object' && typeof (record.current as { id?: unknown }).id === 'string'
+      ? (record.current as DadNoteDto)
+      : null
   return {
     currentVersion: typeof record.currentVersion === 'number' ? record.currentVersion : 0,
     serverBusinessDate: typeof record.serverBusinessDate === 'string' ? record.serverBusinessDate : null,
-    current: record.current && typeof record.current === 'object' ? (record.current as DadNoteDto) : null,
+    current,
   }
 }
 

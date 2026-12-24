@@ -6,6 +6,7 @@ import { queryClient } from './queryClient'
 import { audioPlayer } from '../audio/AudioPlayer'
 import { cancelRecording } from '../audio/recorder'
 import { sanitizeReturnPath } from './safeRedirect'
+import { ApiError } from '../api/errors'
 
 export function SessionGuard({ children }: { children: ReactNode }) {
   const location = useLocation()
@@ -27,9 +28,11 @@ export function SessionGuard({ children }: { children: ReactNode }) {
     let cancelled = false
     async function verify() {
       try {
-        const csrf = await fetchCsrf()
-        if (cancelled) return
-        session.setCsrf(csrf.csrfToken)
+        if (!session.csrf) {
+          const csrf = await fetchCsrf()
+          if (cancelled) return
+          session.setCsrf(csrf.csrfToken)
+        }
         const snapshot = await fetchSession()
         if (cancelled) return
         if (!snapshot) {
@@ -42,8 +45,13 @@ export function SessionGuard({ children }: { children: ReactNode }) {
         if (cancelled) return
         setAllowed(true)
         setReady(true)
-      } catch {
+      } catch (error) {
         if (cancelled) return
+        if (error instanceof ApiError && error.status === 429 && session.authenticated) {
+          setAllowed(true)
+          setReady(true)
+          return
+        }
         setAllowed(false)
         setReady(true)
       }
