@@ -30,4 +30,22 @@ describe('锁定契约信封与字段', () => {
     expect(view.tomorrow).toBe('2026-12-24')
     expect(view.math?.variantFirstTry).toBeNull()
   })
+
+  it('成功信封允许省略 data:null', async () => {
+    const { apiJson } = await import('../src/api/client')
+    const { vi } = await import('vitest')
+    vi.stubEnv('VITE_API_MODE', 'real')
+    const original = globalThis.fetch
+    session.setCsrf('csrf-real')
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ code: 'OK', message: 'ok', requestId: 'r-null' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    try {
+      await expect(apiJson('/auth/logout', { method: 'POST' })).resolves.toBeNull()
+    } finally {
+      globalThis.fetch = original
+    }
+  })
 })

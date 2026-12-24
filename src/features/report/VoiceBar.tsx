@@ -60,7 +60,7 @@ export function VoiceBar({ resourceId, durationSec, waveform }: Props) {
             />
           ))}
         </span>
-        <span>{durationSec} 秒</span>
+        <span>{durationSec > 0 ? `${durationSec} 秒` : '播放说明'}</span>
       </button>
       {voiceQuery.isLoading || (active && player.status === 'loading') ? <p className={styles.hint}>正在加载语音…</p> : null}
       {voiceQuery.isError || (active && player.status === 'error') ? (

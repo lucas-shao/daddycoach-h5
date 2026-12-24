@@ -5,7 +5,9 @@ import type {
   DadNoteDto,
   FamilyConfig,
   FamilySettings,
+  PlaybackTicket,
   ReportDto,
+  WeeklyPlan,
 } from './types'
 import { DEFAULT_DAD_AVATAR } from './types'
 
@@ -53,6 +55,62 @@ function normalizeCheckInStatus(status: string): DailyReport['checkInStatus'] {
   return 'incomplete'
 }
 
+function displayClock(value: string | null | undefined): string | null {
+  if (!value) return null
+  if (/^\d{2}:\d{2}$/.test(value)) return value
+  const clock = formatClock(value)
+  return clock || value
+}
+
+function activityKind(item: ReportDto['activitySummary'][number]): DailyReport['interests'][number]['kind'] {
+  if (item.kind === 'piano' || item.kind === 'jump_rope' || item.kind === 'other') return item.kind
+  if (item.name.includes('钢琴')) return 'piano'
+  if (item.name.includes('跳绳')) return 'jump_rope'
+  return 'other'
+}
+
+function activityResult(item: ReportDto['activitySummary'][number]): string {
+  if (item.result?.trim()) return item.result
+  if (item.value == null || item.value === '') return ''
+  return item.unit ? `${item.value} ${item.unit}` : String(item.value)
+}
+
+function formatRate(value: string | number | null | undefined): string | null {
+  if (value == null || value === '') return null
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return null
+    return `${Math.round(value * 100)}%`
+  }
+  return value
+}
+
+function attentionText(item: ReportDto['attentionItems'][number]): string | null {
+  if (typeof item === 'string') return item.trim() || null
+  if (item && typeof item === 'object' && typeof item.text === 'string') return item.text.trim() || null
+  return null
+}
+
+function pbLabel(event: ReportDto['pbEvents'][number]): string | null {
+  if (event.label?.trim()) return event.label.trim()
+  if (typeof event.delta === 'number') return `比上次多 ${event.delta}`
+  return event.name?.trim() || null
+}
+
+export function sameOriginMediaUrl(ticket: Pick<PlaybackTicket, 'url' | 'audioUrl'>): string {
+  const raw = ticket.url || ticket.audioUrl
+  if (!raw) return raw
+  try {
+    const base = typeof window === 'undefined' ? 'http://127.0.0.1' : window.location.origin
+    const parsed = new URL(raw, base)
+    if (parsed.pathname.startsWith('/api/v1/media/')) {
+      return `${parsed.pathname}${parsed.search}`
+    }
+  } catch {
+    return raw
+  }
+  return raw
+}
+
 export function adaptNote(note: DadNoteDto | null, targetDate: string): DadNote {
   if (!note) {
     return {
@@ -83,10 +141,33 @@ export function adaptNote(note: DadNoteDto | null, targetDate: string): DadNote 
   }
 }
 
+export function mergeWeeklyPlanIntoReport(report: DailyReport, plan: WeeklyPlan, dto: ReportDto): DailyReport {
+  const today = plan.days.find((day) => day.businessDate === report.date)
+  if (!today) return report
+  const mandatory = today.items.filter((item) => item.requirementType === 'MANDATORY')
+  const assigned = dto.optionalAssignmentSummary?.assigned ?? []
+  const choiceDone = dto.optionalAssignmentSummary?.completed ?? dto.optionalAssignmentSummary?.done ?? 0
+  const choiceTotal = dto.optionalAssignmentSummary?.total ?? assigned.length
+  return {
+    ...report,
+    plan: {
+      ...report.plan,
+      mustDone: mandatory.filter((item) => item.status === 'completed').length,
+      mustTotal: mandatory.length,
+      mustItems: mandatory.map((item) => item.name),
+      choiceDone,
+      choiceTotal,
+      choiceLabel: assigned.join('、'),
+    },
+  }
+}
+
 export function adaptReport(dto: ReportDto): DailyReport {
   const monday = mondayOfWeek(dto.businessDate)
+  const summaryDays = dto.weeklyPlanSummary?.days ?? []
   const weekDays = Array.from({ length: 7 }, (_, index) => {
-    const date = dto.weeklyPlanSummary.days[index]?.date ?? addCalendarDays(monday, index)
+    const day = summaryDays[index]
+    const date = day?.date ?? day?.businessDate ?? addCalendarDays(monday, index)
     return {
       date,
       weekdayLabel: weekdayLabel(date),
@@ -94,20 +175,31 @@ export function adaptReport(dto: ReportDto): DailyReport {
       selected: date === dto.businessDate,
     }
   })
-  const pbByActivity = new Map(dto.pbEvents.map((event) => [event.activityId, event.label]))
+  const pbByActivity = new Map<string, string>()
+  const pbByName = new Map<string, string>()
+  for (const event of dto.pbEvents ?? []) {
+    const label = pbLabel(event)
+    if (!label) continue
+    if (event.activityId) pbByActivity.set(event.activityId, label)
+    if (event.name) pbByName.set(event.name, label)
+  }
+  const assignment = dto.optionalAssignmentSummary
+  const assigned = assignment?.assigned ?? []
   return {
     date: dto.businessDate,
     dateLabel: formatDateLabel(dto.businessDate),
     tomorrow: dto.tomorrow,
     checkInStatus: normalizeCheckInStatus(dto.checkInSummary.status),
     checkInLabel: CHECK_IN_LABEL[dto.checkInSummary.status] ?? '今天的安排',
-    completedAt: dto.checkInSummary.completedAt ?? (dto.checkInSummary as { checkedInAt?: string | null }).checkedInAt ?? null,
-    streakDays: dto.checkInSummary.streakDays,
+    completedAt: displayClock(
+      dto.checkInSummary.completedAt ?? (dto.checkInSummary as { checkedInAt?: string | null }).checkedInAt ?? null,
+    ),
+    streakDays: dto.checkInSummary.streakDays ?? 0,
     planDone: dto.checkInSummary.planDone ?? (dto.checkInSummary as { completedCount?: number }).completedCount ?? 0,
     planTotal: dto.checkInSummary.planTotal ?? (dto.checkInSummary as { plannedCount?: number }).plannedCount ?? 0,
     syncedAt: dto.generatedAt,
     sourceVersion: dto.sourceVersion,
-    incompleteReasons: dto.incompleteReasons.map((reason) => ({
+    incompleteReasons: (dto.incompleteReasons ?? []).map((reason) => ({
       id: reason.id,
       time: formatClock(reason.createdAt),
       itemName: reason.items.join('、') || '说明',
@@ -120,28 +212,32 @@ export function adaptReport(dto: ReportDto): DailyReport {
     })),
     weekDays,
     plan: {
-      mustDone: dto.weeklyPlanSummary.mustDone,
-      mustTotal: dto.weeklyPlanSummary.mustTotal,
-      mustItems: dto.weeklyPlanSummary.mustItems,
-      choiceDone: dto.weeklyPlanSummary.choiceDone,
-      choiceTotal: dto.weeklyPlanSummary.choiceTotal,
-      choiceLabel: dto.weeklyPlanSummary.choiceLabel,
-      weekDone: dto.weeklyPlanSummary.weekDone,
-      weekTotal: dto.weeklyPlanSummary.weekTotal,
+      mustDone: dto.weeklyPlanSummary?.mustDone ?? 0,
+      mustTotal: dto.weeklyPlanSummary?.mustTotal ?? 0,
+      mustItems: dto.weeklyPlanSummary?.mustItems ?? [],
+      choiceDone: dto.weeklyPlanSummary?.choiceDone ?? assignment?.done ?? assignment?.completed ?? 0,
+      choiceTotal: dto.weeklyPlanSummary?.choiceTotal ?? assignment?.total ?? assigned.length,
+      choiceLabel: dto.weeklyPlanSummary?.choiceLabel ?? assigned.join('、'),
+      weekDone: dto.weeklyPlanSummary?.weekDone ?? dto.weeklyPlanSummary?.completedToDate ?? 0,
+      weekTotal: dto.weeklyPlanSummary?.weekTotal ?? dto.weeklyPlanSummary?.plannedToDate ?? 0,
     },
-    interests: dto.activitySummary.map((item) => ({
-      id: item.id,
-      kind: item.kind,
-      name: item.name,
-      result: item.result,
-      time: item.time,
-      newPb: pbByActivity.has(item.id),
-      deltaLabel: pbByActivity.get(item.id) ?? null,
-    })),
+    interests: (dto.activitySummary ?? []).map((item, index) => {
+      const id = item.id ?? `${item.name}-${item.completedAt ?? index}`
+      const deltaLabel = pbByActivity.get(id) ?? pbByName.get(item.name) ?? (item.isBreakthrough && item.delta != null ? `比上次多 ${item.delta}` : null)
+      return {
+        id,
+        kind: activityKind(item),
+        name: item.name,
+        result: activityResult(item),
+        time: displayClock(item.time ?? item.completedAt) ?? '',
+        newPb: Boolean(deltaLabel) || item.isBreakthrough === true,
+        deltaLabel,
+      }
+    }),
     math: dto.mathSummary
       ? {
           tutoringCount: dto.mathSummary.tutoringCount ?? dto.mathSummary.sessions ?? dto.mathSummary.items?.length ?? 0,
-          variantFirstTry: dto.mathSummary.variantFirstTry ?? dto.mathSummary.firstIndependentCorrectRate ?? null,
+          variantFirstTry: formatRate(dto.mathSummary.variantFirstTry ?? dto.mathSummary.firstIndependentCorrectRate ?? null),
           stuckPoint: dto.mathSummary.stuckPoint ?? null,
           challengeDone: dto.challengeSummary?.done ?? (dto.challengeSummary as { completed?: number } | null)?.completed ?? 0,
           challengeTotal: dto.challengeSummary?.total ?? 0,
@@ -167,7 +263,7 @@ export function adaptReport(dto: ReportDto): DailyReport {
           })),
         }
       : null,
-    focusTips: dto.attentionItems.slice(0, 2),
+    focusTips: (dto.attentionItems ?? []).map(attentionText).filter((item): item is string => Boolean(item)).slice(0, 2),
     summary: dto.summary,
     aiNotice: aiNoticeFromReport(dto),
     dadNoteTranscriptionAvailable: dto.dadNoteTranscriptionAvailable,

@@ -60,36 +60,53 @@ export type CheckInSummary = {
 }
 
 export type WeeklyPlanSummary = {
-  weekDone: number
-  weekTotal: number
-  mustDone: number
-  mustTotal: number
-  mustItems: string[]
-  choiceDone: number
-  choiceTotal: number
-  choiceLabel: string
-  days: Array<{ date: IsoDate }>
+  weekDone?: number
+  weekTotal?: number
+  completedToDate?: number
+  plannedToDate?: number
+  mustDone?: number
+  mustTotal?: number
+  mustItems?: string[]
+  choiceDone?: number
+  choiceTotal?: number
+  choiceLabel?: string
+  weekStart?: IsoDate
+  saved?: boolean
+  days: Array<{ date?: IsoDate; businessDate?: IsoDate; status?: string }>
 }
 
 export type ActivitySummaryItem = {
-  id: string
-  kind: 'piano' | 'jump_rope' | 'other'
+  id?: string
+  kind?: 'piano' | 'jump_rope' | 'other'
   name: string
-  result: string
-  time: string
+  result?: string
+  time?: string
+  value?: number | string | null
+  unit?: string | null
+  isBreakthrough?: boolean
+  completedAt?: string | null
+  delta?: number | null
 }
 
 export type PbEvent = {
-  id: string
-  activityId: string
-  label: string
+  id?: string
+  activityId?: string
+  label?: string
+  name?: string
+  previousValue?: number
+  newValue?: number
+  delta?: number
+  achievedAt?: string
 }
 
 export type OptionalAssignmentSummary = {
-  fromItem: string | null
-  toItem: string | null
-  done: number
-  total: number
+  fromItem?: string | null
+  toItem?: string | null
+  done?: number
+  total?: number
+  assigned?: string[]
+  swapped?: boolean
+  completed?: number
 }
 
 export type IncompleteReasonDto = {
@@ -117,7 +134,7 @@ export type MathSummaryDto = {
   tutoringCount?: number
   sessions?: number
   variantFirstTry?: string | null
-  firstIndependentCorrectRate?: string | null
+  firstIndependentCorrectRate?: string | number | null
   stuckPoint?: string | null
   detail?: string | null
   items?: Array<{ sessionId: string; title?: string | null }>
@@ -170,7 +187,7 @@ export type ReportDto = {
   mathSummary: MathSummaryDto | null
   englishSummary: EnglishSummaryDto | null
   summary: string | null
-  attentionItems: string[]
+  attentionItems: Array<string | { text?: string; factRefs?: number[] }>
   dadNote: DadNoteDto | null
   tomorrowNote: DadNoteDto | null
   aiService: { status: AiServiceStatus }
