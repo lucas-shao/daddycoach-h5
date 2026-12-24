@@ -1,0 +1,75 @@
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+  background: var(--page);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--hit);
+}
+
+.back {
+  min-height: var(--hit);
+  display: inline-flex;
+  align-items: center;
+  color: var(--dad-ink);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.card {
+  margin-top: 10px;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: var(--card-pad);
+}
+
+.profile {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.profile img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+
+.profile p,
+.card li {
+  color: var(--muted);
+}
+
+.card h2 {
+  font-size: var(--title);
+  margin-bottom: 8px;
+}
+
+.card ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+
+.logout {
+  width: 100%;
+  min-height: var(--hit);
+  margin-top: 16px;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--cta-bg);
+  color: white;
+  font-weight: 700;
+}
+
+.error {
+  margin-top: 12px;
+  color: var(--amber-ink);
+}

@@ -1,0 +1,48 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it } from 'vitest'
+import { AppRoutes } from '../src/app/App'
+import { queryClient } from '../src/app/queryClient'
+import { fetchSession, login } from '../src/api/resources'
+import { session } from '../src/api/session'
+
+async function loginAndRender(path = '/report') {
+  const anon = await fetchSession()
+  session.setCsrf(anon.csrfToken)
+  const loggedIn = await login('family-demo')
+  session.applySession(loggedIn)
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('日期切换与日报渲染', () => {
+  it('渲染 05 样稿核心卡片，且不出现占位昵称', async () => {
+    await loginAndRender('/report')
+    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+    expect(screen.getByText('她想告诉你')).toBeInTheDocument()
+    expect(screen.getByText('后来完成了')).toBeInTheDocument()
+    expect(screen.getByText('本周计划')).toBeInTheDocument()
+    expect(screen.getByText('兴趣与运动')).toBeInTheDocument()
+    expect(screen.getByText('数学与今日挑战')).toBeInTheDocument()
+    expect(screen.getByText('英文跟读')).toBeInTheDocument()
+    expect(screen.getByText('今日关注')).toBeInTheDocument()
+    expect(screen.queryByText('小满')).not.toBeInTheDocument()
+    expect(screen.queryByText('自动转写')).not.toBeInTheDocument()
+  })
+
+  it('切到前一天时展示该日状态，不以旧日内容占位', async () => {
+    const user = userEvent.setup()
+    await loginAndRender('/report')
+    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '前一天' }))
+    expect(await screen.findByText('12 月 22 日 · 今天未完成')).toBeInTheDocument()
+    expect(screen.queryByText('12 月 23 日 · 今天已打卡')).not.toBeInTheDocument()
+  })
+})

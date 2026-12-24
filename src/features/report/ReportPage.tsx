@@ -1,0 +1,342 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { fetchReport } from '../../api/resources'
+import { addCalendarDays, formatSyncLabel, isIsoDate, targetDateFromBusiness } from '../../api/dates'
+import { session } from '../../api/session'
+import { resolveDadAvatar } from '../../api/validate'
+import { useSession } from '../../app/useSession'
+import { ApiError } from '../../api/errors'
+import { NoteEditor } from '../note/NoteEditor'
+import { VoiceBar } from './VoiceBar'
+import {
+  IconBulb,
+  IconCalendar,
+  IconChevronLeft,
+  IconChevronRight,
+  IconDice,
+  IconEnglish,
+  IconGear,
+  IconJumpRope,
+  IconMail,
+  IconMath,
+  IconMic,
+  IconPiano,
+  IconTrophy,
+} from './icons'
+import styles from './ReportPage.module.css'
+
+export function ReportPage() {
+  const params = useParams()
+  const navigate = useNavigate()
+  const current = useSession()
+  const businessDate = current.businessDate
+  const date = params.date && isIsoDate(params.date) ? params.date : businessDate
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [mathOpen, setMathOpen] = useState(false)
+  const [englishOpen, setEnglishOpen] = useState(false)
+
+  const reportQuery = useQuery({
+    queryKey: ['report', session.epoch, date],
+    queryFn: ({ signal }) => fetchReport(date!, signal),
+    enabled: Boolean(date),
+  })
+
+  const targetDate = useMemo(
+    () => (businessDate ? targetDateFromBusiness(businessDate) : null),
+    [businessDate],
+  )
+
+  function go(next: string) {
+    if (!businessDate) return
+    if (next === businessDate) navigate('/report')
+    else navigate(`/report/${next}`)
+  }
+
+  if (!date) {
+    return <StatusScreen text="正在准备日报…" />
+  }
+
+  if (reportQuery.isLoading) {
+    return (
+      <Shell avatar={resolveDadAvatar(current.family)} syncedAt={null}>
+        <StatusScreen text="正在加载日报…" />
+      </Shell>
+    )
+  }
+
+  if (reportQuery.isError) {
+    const notFound = reportQuery.error instanceof ApiError && reportQuery.error.status === 404
+    const message =
+      reportQuery.error instanceof ApiError ? reportQuery.error.message : '网络异常，请重试'
+    return (
+      <Shell avatar={resolveDadAvatar(current.family)} syncedAt={null}>
+        <section className={styles.card}>
+          <h2>{notFound ? '这一天还没有日报' : '日报加载失败'}</h2>
+          <p>{notFound ? '可以换一天看看，或稍后再来。' : message}</p>
+          {notFound ? null : (
+            <button className={styles.retry} type="button" onClick={() => void reportQuery.refetch()}>
+              再试一次
+            </button>
+          )}
+        </section>
+      </Shell>
+    )
+  }
+
+  const report = reportQuery.data
+  if (!report) {
+    return (
+      <Shell avatar={resolveDadAvatar(current.family)} syncedAt={null}>
+        <section className={styles.card}>
+          <h2>这一天还没有日报</h2>
+          <p>可以换一天看看，或稍后再来。</p>
+        </section>
+      </Shell>
+    )
+  }
+
+  return (
+    <div className={styles.page}>
+      <Shell avatar={resolveDadAvatar(current.family)} syncedAt={report.syncedAt}>
+        <section className={`${styles.card} ${styles.summary}`}>
+          <h2>
+            {report.dateLabel} · {report.checkInLabel}
+            <span className={styles.dateNav}>
+              <button type="button" aria-label="前一天" onClick={() => go(addCalendarDays(date, -1))}>
+                <IconChevronLeft />
+              </button>
+              <button type="button" aria-label="后一天" onClick={() => go(addCalendarDays(date, 1))}>
+                <IconChevronRight />
+              </button>
+            </span>
+          </h2>
+          <div className={styles.stats}>
+            <div>
+              完成时间
+              <b>{report.completedAt ?? '—'}</b>
+            </div>
+            <div>
+              连续打卡
+              <b>{report.streakDays} 天</b>
+            </div>
+            <div>
+              今日计划
+              <b>
+                {report.planDone}/{report.planTotal}
+              </b>
+            </div>
+          </div>
+        </section>
+
+        {report.incompleteReasons.length === 0 ? (
+          <section className={`${styles.card} ${styles.voice}`}>
+            <h2 className={styles.orange}>
+              <IconMic /> 她想告诉你
+            </h2>
+            <p className={styles.muted}>今天没有新的说明。</p>
+          </section>
+        ) : (
+          report.incompleteReasons.map((reason) => (
+            <section key={reason.id} className={`${styles.card} ${styles.voice}`}>
+              <h2 className={styles.orange}>
+                <IconMic /> 她想告诉你 <span className={`${styles.tag} ${styles.mint}`}>{reason.statusLabel}</span>
+              </h2>
+              <p className={styles.mutedSmall}>
+                {reason.time} · {reason.itemName} · 已说明原因
+              </p>
+              <p className={styles.quote}>“{reason.transcriptText}”</p>
+              <div className={styles.voiceRow}>
+                {reason.hasVoice && reason.durationSec ? (
+                  <VoiceBar resourceId={reason.id} durationSec={reason.durationSec} waveform={reason.waveform} />
+                ) : null}
+                <button className={styles.reply} type="button" onClick={() => setEditorOpen(true)}>
+                  <IconMail /> 回应她
+                </button>
+              </div>
+            </section>
+          ))
+        )}
+
+        <section className={styles.card}>
+          <h2>
+            本周计划
+            <small className={styles.end}>
+              截至今天 {report.plan.weekDone}/{report.plan.weekTotal} 项 <IconChevronRight />
+            </small>
+          </h2>
+          <div className={styles.days}>
+            {report.weekDays.map((day) => (
+              <button
+                key={day.date}
+                type="button"
+                className={day.selected ? styles.today : undefined}
+                onClick={() => go(day.date)}
+              >
+                {day.weekdayLabel}
+                <b>{day.dayOfMonth}</b>
+              </button>
+            ))}
+          </div>
+          {report.plan.mustTotal > 0 ? (
+            <p className={styles.row}>
+              <b className={styles.blue}>
+                <IconCalendar /> 必打卡
+              </b>
+              {report.plan.mustItems.join('、')}
+              <b className={styles.end}>
+                {report.plan.mustDone}/{report.plan.mustTotal}
+              </b>
+            </p>
+          ) : (
+            <p className={styles.muted}>今天没有必打卡安排。</p>
+          )}
+          {report.plan.choiceTotal > 0 ? (
+            <p className={styles.row}>
+              <b className={styles.green}>
+                <IconDice /> 今日选择
+              </b>
+              {report.plan.choiceLabel}
+              <b className={styles.end}>
+                {report.plan.choiceDone}/{report.plan.choiceTotal}
+              </b>
+            </p>
+          ) : null}
+        </section>
+
+        <section className={styles.card}>
+          <h2>
+            兴趣与运动
+            {report.interests.some((item) => item.newPb) ? (
+              <span className={`${styles.tag} ${styles.warm} ${styles.end}`}>
+                <IconTrophy /> 新 PB
+              </span>
+            ) : null}
+          </h2>
+          {report.interests.length === 0 ? (
+            <p className={styles.muted}>今天还没有兴趣或运动记录。</p>
+          ) : (
+            report.interests.map((item) => (
+              <p key={item.id} className={styles.row}>
+                {item.kind === 'piano' ? <IconPiano /> : item.kind === 'jump_rope' ? <IconJumpRope /> : null}
+                {item.name} {item.result}
+                {item.deltaLabel ? <b className={styles.delta}>{item.deltaLabel}</b> : null}
+                <small className={styles.end}>{item.time}</small>
+              </p>
+            ))
+          )}
+        </section>
+
+        {report.math ? (
+          <section className={`${styles.card} ${styles.detail}`}>
+            <button className={styles.detailHead} type="button" onClick={() => setMathOpen((open) => !open)}>
+              <h2>
+                <IconMath /> 数学与今日挑战
+              </h2>
+              <IconChevronRight />
+            </button>
+            <p>
+              辅导 {report.math.tutoringCount} 题 · 即时变式首次独立答对 {report.math.variantFirstTry}
+            </p>
+            {report.math.stuckPoint ? <p className={styles.stuck}>卡点 {report.math.stuckPoint}</p> : null}
+            <p className={styles.line}>
+              今日挑战 {report.math.challengeDone}/{report.math.challengeTotal} · 首次答对 {report.math.firstTryCorrect} 题 ·
+              新攻克 {report.math.newlyMastered} 题
+            </p>
+            {report.math.masteredHint ? <p className={styles.greenText}>{report.math.masteredHint}</p> : null}
+            {mathOpen ? <p className={styles.line}>{report.math.detail}</p> : null}
+          </section>
+        ) : null}
+
+        {report.english ? (
+          <section className={`${styles.card} ${styles.detail}`}>
+            <button className={styles.detailHead} type="button" onClick={() => setEnglishOpen((open) => !open)}>
+              <h2>
+                <IconEnglish /> 英文跟读
+              </h2>
+              <IconChevronRight />
+            </button>
+            <p>
+              完成 {report.english.sentenceCount} 句跟读
+              {report.english.retryWords.length > 0 ? (
+                <>
+                  ，重读了 <b>{report.english.retryWords[0]}</b>
+                  {report.english.retryWords[1] ? (
+                    <>
+                      {' '}
+                      和 <b>{report.english.retryWords[1]}</b>
+                    </>
+                  ) : null}
+                  。
+                </>
+              ) : (
+                '。'
+              )}
+            </p>
+            {englishOpen ? <p className={styles.line}>{report.english.detail}</p> : null}
+          </section>
+        ) : null}
+
+        {report.focusTips.length > 0 ? (
+          <section className={styles.card}>
+            <h2 className={styles.orange}>
+              <IconBulb /> 今日关注
+            </h2>
+            <ul className={styles.focus}>
+              {report.focusTips.slice(0, 2).map((tip) => (
+                <li key={tip}>{tip}</li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <section className={styles.card}>
+            <h2 className={styles.orange}>
+              <IconBulb /> 今日关注
+            </h2>
+            <p className={styles.muted}>今天暂无额外关注建议。</p>
+          </section>
+        )}
+      </Shell>
+      {targetDate ? (
+        <NoteEditor
+          targetDate={targetDate}
+          expanded={editorOpen}
+          onExpandedChange={setEditorOpen}
+          whisperEnabled={current.capabilities.whisper}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function Shell({
+  avatar,
+  syncedAt,
+  children,
+}: {
+  avatar: string
+  syncedAt: string | null
+  children: ReactNode
+}) {
+  return (
+    <>
+      <header className={styles.header}>
+        <img src={avatar} alt="" width={36} height={36} />
+        <b>daddycoach.me</b>
+        <small>{syncedAt ? formatSyncLabel(syncedAt) : ''}</small>
+        <Link to="/settings" className={styles.settings} aria-label="设置">
+          <IconGear />
+        </Link>
+      </header>
+      <main className={styles.main}>{children}</main>
+    </>
+  )
+}
+
+function StatusScreen({ text }: { text: string }) {
+  return (
+    <p className={styles.status} aria-live="polite">
+      {text}
+    </p>
+  )
+}
