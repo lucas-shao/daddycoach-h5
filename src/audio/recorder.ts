@@ -1,5 +1,6 @@
 import { audioPlayer } from './AudioPlayer'
-import { chooseMime, isIosLike, micErrorMessage, probeRecordingSupport } from './mime'
+import { chooseMime, micErrorMessage, probeRecordingSupport } from './mime'
+import { prepareNoteAudio } from './transcode'
 
 export type RecorderResult = {
   blob: Blob
@@ -72,7 +73,7 @@ export async function startRecording(onTick: (elapsedSec: number) => void): Prom
       throw new DOMException('录音已取消', 'AbortError')
     }
     run.stream = stream
-    const mime = chooseMime(isIosLike())
+    const mime = chooseMime()
     let recorder: MediaRecorder
     try {
       recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream)
@@ -128,14 +129,20 @@ export function stopRecording(runId: number): Promise<RecorderResult> {
       stopTracks(run.stream)
       const mimeType = recorder.mimeType || run.chunks[0]?.type || 'audio/webm'
       const blob = new Blob(run.chunks, { type: mimeType })
-      const seconds = Math.max(0, (performance.now() - run.startedAt) / 1000)
+      const fallbackSeconds = Math.max(0, (performance.now() - run.startedAt) / 1000)
       if (active?.id === runId) active = null
       audioPlayer.setMicLock(false)
       if (blob.size === 0) {
         reject(new Error('录音太短，请重新录制'))
         return
       }
-      resolve({ blob, seconds, mimeType })
+      void prepareNoteAudio(blob, fallbackSeconds)
+        .then((prepared) => {
+          resolve({ blob: prepared.blob, seconds: prepared.seconds, mimeType: prepared.mimeType })
+        })
+        .catch((error: unknown) => {
+          reject(error instanceof Error ? error : new Error('录音转码失败，请重新录制'))
+        })
     }
     recorder.addEventListener('stop', finish, { once: true })
     recorder.addEventListener(

@@ -46,6 +46,7 @@ export function ReportPage() {
     enabled: Boolean(date) && !invalidDate,
   })
 
+  const todayDate = current.businessDate
   const targetDate = current.tomorrow
 
   function go(next: string) {
@@ -106,7 +107,7 @@ export function ReportPage() {
       <Shell avatar={resolveDadAvatar(current.family)} syncedAt={report.syncedAt}>
         {historical ? (
           <section className={styles.card}>
-            <p className={styles.muted}>正在查看历史日报，这一天的内容只读。留言仍写给明天的她。</p>
+            <p className={styles.muted}>正在查看历史日报，这一天的内容只读。留言可以发给今天或明天的她。</p>
           </section>
         ) : null}
         {report.aiNotice ? (
@@ -374,9 +375,10 @@ export function ReportPage() {
           </section>
         )}
       </Shell>
-      {noteTarget ? (
+      {noteTarget && todayDate ? (
         <NoteEditor
-          targetDate={noteTarget}
+          todayDate={todayDate}
+          tomorrowDate={noteTarget}
           expanded={editorOpen}
           onExpandedChange={setEditorOpen}
           whisperEnabled={current.capabilities.dadNoteTranscriptionAvailable}

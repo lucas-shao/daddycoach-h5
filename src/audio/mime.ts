@@ -2,12 +2,6 @@ export type RecordCapability =
   | { ok: true }
   | { ok: false; reason: string }
 
-export function isIosLike(userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent): boolean {
-  return /iP(hone|ad|od)|Macintosh/.test(userAgent) && /Mobile|iPad|iPhone/.test(userAgent)
-    ? true
-    : /iPhone|iPad|iPod/.test(userAgent)
-}
-
 export function probeRecordingSupport(): RecordCapability {
   if (typeof window === 'undefined') {
     return { ok: false, reason: '当前浏览器不支持录音，可以写几句话' }
@@ -24,11 +18,12 @@ export function probeRecordingSupport(): RecordCapability {
   return { ok: true }
 }
 
-export function chooseMime(ios: boolean, recorder: typeof MediaRecorder | undefined = globalThis.MediaRecorder): string | undefined {
+export function chooseMime(recorder: typeof MediaRecorder | undefined = globalThis.MediaRecorder): string | undefined {
   const mp4 = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4']
-  const webm = ['audio/webm;codecs=opus', 'audio/webm']
+  const wav = ['audio/wav']
+  const fallback = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg']
   if (!recorder || typeof recorder.isTypeSupported !== 'function') return undefined
-  return (ios ? mp4.concat(webm) : webm.concat(mp4)).find((type) => recorder.isTypeSupported(type))
+  return mp4.concat(wav, fallback).find((type) => recorder.isTypeSupported(type))
 }
 
 export function micErrorMessage(error: unknown): string {
