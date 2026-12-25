@@ -131,6 +131,20 @@ function requireAuth(): Response | null {
   return null
 }
 
+function isWritableNoteDate(date: string): boolean {
+  return date === MOCK_BUSINESS_DATE || date === MOCK_TOMORROW
+}
+
+function rejectIfNoteDateClosed(date: string): Response | null {
+  if (state.forceDateRollover || !isWritableNoteDate(date)) {
+    return fail(409, 'DATE_ROLLED_OVER', '已跨日，请重新编辑', {
+      serverBusinessDate: MOCK_BUSINESS_DATE,
+      tomorrow: MOCK_TOMORROW,
+    })
+  }
+  return null
+}
+
 function requireWrite(input: RequestInfo | URL, init: RequestInit | undefined, method: string, path: string): Response | null {
   const token = headerOf(input, init, 'X-CSRF-Token')
   const key = headerOf(input, init, 'Idempotency-Key')
@@ -318,7 +332,8 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     const report = buildMockReport(date)
     if (!report) return fail(404, 'NOT_FOUND', '这一天还没有日报')
     const tomorrowNote = state.notes.get(MOCK_TOMORROW) ?? null
-    return ok({ ...report, tomorrowNote })
+    const dadNote = state.notes.get(MOCK_BUSINESS_DATE) ?? null
+    return ok({ ...report, dadNote, tomorrowNote })
   }
 
   const mathMatch = path.match(/^\/reports\/([^/]+)\/math\/([^/]+)$/)
@@ -392,12 +407,8 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     const date = decodeURIComponent(noteMatch[1] ?? '')
-    if (state.forceDateRollover || date !== MOCK_TOMORROW) {
-      return fail(409, 'DATE_ROLLED_OVER', '已跨日，请重新编辑', {
-        serverBusinessDate: MOCK_BUSINESS_DATE,
-        tomorrow: MOCK_TOMORROW,
-      })
-    }
+    const closed = rejectIfNoteDateClosed(date)
+    if (closed) return closed
     const body = await readJson(input, init)
     const current = state.notes.get(date) ?? null
     const currentVersion = current?.version ?? 0
@@ -429,6 +440,8 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     const date = decodeURIComponent(noteMatch[1] ?? '')
+    const closed = rejectIfNoteDateClosed(date)
+    if (closed) return closed
     const version = Number(search.get('version') ?? '0')
     const current = state.notes.get(date)
     if (current && current.version !== version) {
@@ -449,9 +462,8 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     const date = decodeURIComponent(audioMatch[1] ?? '')
-    if (date !== MOCK_TOMORROW) {
-      return fail(409, 'DATE_ROLLED_OVER', '已跨日，请重新编辑', { serverBusinessDate: MOCK_BUSINESS_DATE })
-    }
+    const closed = rejectIfNoteDateClosed(date)
+    if (closed) return closed
     const audioKey = `audio-${Date.now()}`
     state.audio.set(audioKey, { bytes: silentWavBytes(2), durationSec: 2 })
     if (state.audioAsync) {

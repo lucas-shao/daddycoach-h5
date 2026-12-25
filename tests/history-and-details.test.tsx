@@ -38,9 +38,9 @@ describe('历史切日与二级详情', () => {
     expect(screen.getByRole('button', { name: '后一天' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: '前一天' }))
     expect(await screen.findByText('12 月 22 日 · 今天未完成')).toBeInTheDocument()
-    expect(screen.getByText('正在查看历史日报，这一天的内容只读。留言仍写给明天的她。')).toBeInTheDocument()
+    expect(screen.getByText('正在查看历史日报，这一天的内容只读。留言可以发给今天或明天的她。')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '给明天的她说几句' }))
-    expect(screen.getByText(/12 月 24 日/)).toBeInTheDocument()
+    expect(screen.getByText(/2026-12-24 · 星期四 · 明天送达/)).toBeInTheDocument()
   })
 
   it('点击日期条可跳到对应日报，本周计划可进入详情', async () => {

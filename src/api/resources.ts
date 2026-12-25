@@ -39,6 +39,7 @@ import type {
   WeeklyPlan,
 } from './types'
 import { ApiError } from './errors'
+import { noteAudioFileName } from '../audio/transcode'
 
 const reportSnapshots = new Map<string, DailyReport>()
 
@@ -150,6 +151,7 @@ export async function putDadNote(
     transcribe: boolean
   },
   idempotencyKey: string,
+  signal?: AbortSignal,
 ): Promise<DadNote> {
   const body: Record<string, unknown> = {
     version: payload.version,
@@ -161,15 +163,22 @@ export async function putDadNote(
     method: 'PUT',
     idempotencyKey,
     body: JSON.stringify(body),
+    signal,
   })
   const parsed = parseDadNotePayload(data)
   return adaptNote(parsed.note, date)
 }
 
-export async function deleteDadNote(date: string, version: number, idempotencyKey: string): Promise<void> {
+export async function deleteDadNote(
+  date: string,
+  version: number,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<void> {
   await apiJson(endpoints.dadNoteDelete(date, version), {
     method: 'DELETE',
     idempotencyKey,
+    signal,
   })
 }
 
@@ -180,7 +189,7 @@ export async function uploadDadNoteAudio(
   signal?: AbortSignal,
 ): Promise<AudioUploadResult> {
   const form = new FormData()
-  form.append('file', blob, blob.type.includes('mp4') ? 'note.m4a' : 'note.webm')
+  form.append('file', blob, noteAudioFileName(blob))
   const res = await api(endpoints.dadNoteAudio(date), {
     method: 'POST',
     idempotencyKey,

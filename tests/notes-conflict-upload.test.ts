@@ -31,6 +31,20 @@ describe('语音上传与 409 冲突', () => {
     expect(uploaded.durationSec).toBe(2)
   })
 
+  it('今天的语音上传与明天互不影响', async () => {
+    await loginMock()
+    const blob = new Blob(['voice'], { type: 'audio/wav' })
+    const uploaded = await uploadDadNoteAudio('2026-12-23', blob, 'upload-today')
+    expect(uploaded.audioKey).toBeTruthy()
+    const saved = await putDadNote(
+      '2026-12-23',
+      { version: 0, content: '今天的语音留言', audioKey: uploaded.audioKey, transcribe: false },
+      'put-today-audio',
+    )
+    expect(saved.targetDate).toBe('2026-12-23')
+    expect((await fetchDadNote('2026-12-24')).published).toBe(false)
+  })
+
   it('异步 202 会轮询任务直到成功', async () => {
     await loginMock()
     setMockAudioAsync(true)

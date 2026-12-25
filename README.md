@@ -1,6 +1,6 @@
 # DaddyCoach 爸爸手机端 H5
 
-爸爸用手机查看女儿每日总结、回听说明，并给明天的她留言。本仓库覆盖登录、日报、历史切日、周计划与学习详情、留言冲突处理和 H02 设置页。
+爸爸用手机查看女儿每日总结、回听说明，并给今天或明天的她留言。本仓库覆盖登录、日报、历史切日、周计划与学习详情、留言冲突处理和 H02 设置页。
 
 ## 本地开发
 
@@ -73,7 +73,7 @@ npm run preview
 - 语音 `POST /dad-notes/{date}/audio`，支持 200 同步与 202 轮询 `GET /jobs/{id}`
 - 设置页设备、配对码、隐私确认与家庭数据清空
 
-明天日期只使用服务端 `tomorrow`。爸爸头像缺失时兜底 `/dad.svg`。自动转写开关仅在 `dadNoteTranscriptionAvailable === true` 时展示，转写区仅在非空白 `transcript` 时渲染。
+留言默认可发给服务端 `tomorrow`，也可切换到业务日当天。今天 / 明天各自独立读写 `GET/PUT/DELETE /dad-notes/{targetDate}` 与 `POST /dad-notes/{targetDate}/audio`。爸爸头像缺失时兜底 `/dad.svg`。自动转写开关仅在 `dadNoteTranscriptionAvailable === true` 时展示，转写区仅在非空白 `transcript` 时渲染。桌面录音优先 `audio/mp4`，否则在上传前转成单声道 16kHz 16-bit PCM `audio/wav`，以便 iPad `AVAudioPlayer` 播放。
 
 ## 脚本
 

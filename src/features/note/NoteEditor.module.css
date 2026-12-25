@@ -60,6 +60,31 @@
   color: var(--muted);
 }
 
+.slotSwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.slotBtn,
+.slotActive {
+  min-height: var(--hit);
+  border: 0;
+  border-radius: var(--control-radius);
+  font-weight: 700;
+}
+
+.slotBtn {
+  background: var(--amber-fill);
+  color: var(--amber-ink);
+}
+
+.slotActive {
+  background: var(--cta-bg);
+  color: white;
+}
+
 .meta {
   margin-top: 6px;
   color: var(--muted);
@@ -133,7 +158,7 @@
 }
 
 .panel {
-  max-height: min(70dvh, 520px);
+  max-height: min(78dvh, 640px);
   overflow: auto;
 }
 
