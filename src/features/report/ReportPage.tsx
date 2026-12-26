@@ -163,7 +163,16 @@ export function ReportPage() {
           {reason.contentDeleted ? (
             <p className={styles.muted}>说明内容已到期或删除。</p>
           ) : (
-            <p className={styles.quote}>“{reason.transcriptText}”</p>
+            <>
+              {reason.reasonTagLabel &&
+              reason.statusLabel !== reason.reasonTagLabel &&
+              reason.reasonTagLabel !== '已说明原因' ? (
+                <p className={styles.muted}>{reason.reasonTagLabel}</p>
+              ) : null}
+              {reason.transcriptText ? (
+                <p className={styles.quote}>“{reason.transcriptText}”</p>
+              ) : null}
+            </>
           )}
           <div className={styles.voiceRow}>
             {reason.hasVoice ? (

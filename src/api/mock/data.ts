@@ -120,7 +120,7 @@ function buildCheckinMockReport(date: string): ReportDto | null {
           items: ['跳绳'],
           createdAt: '2026-12-23T18:40:00+08:00',
           transcript: '今天下课晚了，可能来不及跳绳。',
-          reasonTag: '已说明原因',
+          reasonTag: 'late_class',
           hasVoice: true,
           durationSec: 5,
           completedLater: true,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { adaptReport, mergeWeeklyPlanIntoReport, sameOriginMediaUrl } from '../src/api/adapt'
+import { adaptReport, mapReasonTag, mergeWeeklyPlanIntoReport, sameOriginMediaUrl } from '../src/api/adapt'
 import { parseEnglishDetail, parseMathDetail, parseReport } from '../src/api/validate'
 import type { ReportDto, WeeklyPlan } from '../src/api/types'
 
@@ -82,6 +82,94 @@ describe('真实后端契约适配', () => {
     expect(view.english).toBeNull()
     expect(view.incompleteReasons[0]?.itemName).toBe('说明')
     expect(view.incompleteReasons[0]?.hasVoice).toBe(true)
+    expect(view.incompleteReasons[0]?.transcriptText).toBe('今天下课晚了')
+    expect(view.incompleteReasons[0]?.reasonTagLabel).toBeNull()
+  })
+
+  it('把英文 reasonTag 映射为中文标签，并保留已是中文的标签', () => {
+    expect(mapReasonTag('late_class')).toBe('下课晚了')
+    expect(mapReasonTag('lots_of_homework')).toBe('作业多')
+    expect(mapReasonTag('tired')).toBe('有点累')
+    expect(mapReasonTag('下课晚了')).toBe('下课晚了')
+    expect(mapReasonTag('作业多')).toBe('作业多')
+    expect(mapReasonTag('有点累')).toBe('有点累')
+    expect(mapReasonTag('已说明原因')).toBe('已说明原因')
+    expect(mapReasonTag('unknown_code')).toBeNull()
+    expect(mapReasonTag('  late_class  ')).toBe('下课晚了')
+    expect(mapReasonTag(null)).toBeNull()
+    expect(mapReasonTag('')).toBeNull()
+  })
+
+  it('适配未完成原因时不把英文标签代码带到页面模型', () => {
+    const tagged = {
+      ...realReport,
+      incompleteReasons: [
+        {
+          id: 'reason-tag',
+          items: ['跳绳'],
+          createdAt: '2026-12-24T23:38:36+08:00',
+          transcript: null,
+          reasonTag: 'late_class',
+          hasVoice: false,
+          durationSec: null,
+          completedLater: false,
+          contentDeleted: false,
+        },
+      ],
+    } as unknown as ReportDto
+    const view = adaptReport(parseReport(tagged))
+    expect(view.incompleteReasons[0]?.statusLabel).toBe('下课晚了')
+    expect(view.incompleteReasons[0]?.reasonTagLabel).toBe('下课晚了')
+    expect(view.incompleteReasons[0]?.transcriptText).toBe('')
+    expect(JSON.stringify(view.incompleteReasons[0])).not.toContain('late_class')
+  })
+
+  it('后来完成时保留状态，并单独映射中文标签', () => {
+    const later = {
+      ...realReport,
+      incompleteReasons: [
+        {
+          id: 'reason-later',
+          items: ['跳绳'],
+          createdAt: '2026-12-24T23:38:36+08:00',
+          transcript: '  ',
+          reasonTag: 'tired',
+          hasVoice: false,
+          durationSec: null,
+          completedLater: true,
+          contentDeleted: false,
+        },
+      ],
+    } as unknown as ReportDto
+    const view = adaptReport(parseReport(later))
+    expect(view.incompleteReasons[0]?.statusLabel).toBe('后来完成了')
+    expect(view.incompleteReasons[0]?.reasonTagLabel).toBe('有点累')
+    expect(view.incompleteReasons[0]?.transcriptText).toBe('')
+  })
+
+  it('内容已删除时清空原文、标签和语音', () => {
+    const deleted = {
+      ...realReport,
+      incompleteReasons: [
+        {
+          id: 'reason-deleted',
+          items: ['跳绳'],
+          createdAt: '2026-12-24T23:38:36+08:00',
+          transcript: '今天下课晚了',
+          reasonTag: 'lots_of_homework',
+          hasVoice: true,
+          durationSec: 8,
+          completedLater: true,
+          contentDeleted: true,
+        },
+      ],
+    } as unknown as ReportDto
+    const view = adaptReport(parseReport(deleted))
+    expect(view.incompleteReasons[0]?.statusLabel).toBe('后来完成了')
+    expect(view.incompleteReasons[0]?.reasonTagLabel).toBeNull()
+    expect(view.incompleteReasons[0]?.transcriptText).toBe('')
+    expect(view.incompleteReasons[0]?.hasVoice).toBe(false)
+    expect(view.incompleteReasons[0]?.contentDeleted).toBe(true)
   })
 
   it('开启学科开关时仍映射旧摘要字段', () => {
