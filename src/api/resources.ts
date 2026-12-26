@@ -100,14 +100,30 @@ export async function hydrateFamily(): Promise<void> {
 
 export async function fetchReport(date: string, signal?: AbortSignal): Promise<DailyReport> {
   const data = await apiJson<unknown>(endpoints.report(date), { signal })
-  const dto = filterReportDto(parseReport(data))
+  const parsed = parseReport(data)
+  const dto = filterReportDto(parsed)
   let adapted = adaptReport(dto)
-  if (!Array.isArray(dto.weeklyPlanSummary?.mustItems)) {
+  const originalMustItems = parsed.weeklyPlanSummary?.mustItems
+  const missingMustItems = !Array.isArray(dto.weeklyPlanSummary?.mustItems)
+  const filteredMustItems =
+    Array.isArray(originalMustItems) &&
+    Array.isArray(dto.weeklyPlanSummary?.mustItems) &&
+    dto.weeklyPlanSummary.mustItems.length !== originalMustItems.length
+  const emptyVisiblePlan = adapted.plan.mustTotal === 0 && adapted.plan.choiceTotal === 0 && adapted.planTotal > 0
+  if (missingMustItems || emptyVisiblePlan || filteredMustItems) {
     try {
       const plan = await fetchWeeklyPlan(mondayOfWeek(dto.businessDate), signal)
       adapted = mergeWeeklyPlanIntoReport(adapted, plan, dto)
     } catch {
       // 周计划详情缺失时仍展示日报事实卡
+    }
+  }
+  if (filteredMustItems) {
+    const visibleTotal = adapted.plan.mustTotal + adapted.plan.choiceTotal
+    adapted = {
+      ...adapted,
+      planDone: adapted.plan.mustDone + adapted.plan.choiceDone,
+      planTotal: visibleTotal,
     }
   }
   const cached = reportSnapshots.get(date)

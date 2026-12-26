@@ -412,6 +412,8 @@ function InterestIcon({ kind }: { kind: InterestItem['kind'] }) {
 }
 
 function PlanItems({ report }: { report: DailyReport }) {
+  const missingPlanDetails =
+    report.planTotal > 0 && report.plan.mustTotal === 0 && report.plan.choiceTotal === 0
   return (
     <>
       {report.plan.mustTotal > 0 ? (
@@ -424,7 +426,7 @@ function PlanItems({ report }: { report: DailyReport }) {
             {report.plan.mustDone}/{report.plan.mustTotal}
           </b>
         </p>
-      ) : (
+      ) : missingPlanDetails ? null : (
         <p className={styles.muted}>今天没有必打卡安排。</p>
       )}
       {report.plan.choiceTotal > 0 ? (

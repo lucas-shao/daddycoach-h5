@@ -234,24 +234,61 @@ export function adaptNote(note: DadNoteDto | null, targetDate: string): DadNote 
   }
 }
 
+function mergeChoiceProgress(
+  report: DailyReport,
+  dto: ReportDto,
+  today: WeeklyPlan['days'][number],
+  visibleItems: WeeklyPlan['days'][number]['items'],
+): Pick<DailyReport['plan'], 'choiceDone' | 'choiceTotal' | 'choiceLabel'> {
+  const assignment = dto.optionalAssignmentSummary
+  if (assignment) {
+    const assigned = filterLearningNames(assignment.assigned ?? [])
+    return {
+      choiceDone: assignment.completed ?? assignment.done ?? report.plan.choiceDone,
+      choiceTotal: assignment.total ?? (assigned.length > 0 ? assigned.length : report.plan.choiceTotal),
+      choiceLabel: assigned.length > 0 ? assigned.join('、') : report.plan.choiceLabel,
+    }
+  }
+  if (report.plan.choiceTotal > 0 || report.plan.choiceLabel) {
+    return {
+      choiceDone: report.plan.choiceDone,
+      choiceTotal: report.plan.choiceTotal,
+      choiceLabel: report.plan.choiceLabel,
+    }
+  }
+  const pool = visibleItems.filter((item) => item.requirementType === 'OPTIONAL_POOL')
+  if (pool.length === 0) {
+    return { choiceDone: 0, choiceTotal: 0, choiceLabel: '' }
+  }
+  const draw = today.expectedDrawCount > 0 ? today.expectedDrawCount : pool.length
+  return {
+    choiceDone: Math.min(pool.filter((item) => item.status === 'completed').length, draw),
+    choiceTotal: draw,
+    choiceLabel: pool.map((item) => item.name).join('、'),
+  }
+}
+
 export function mergeWeeklyPlanIntoReport(report: DailyReport, plan: WeeklyPlan, dto: ReportDto): DailyReport {
   const today = plan.days.find((day) => day.businessDate === report.date)
   if (!today) return report
   const visibleItems = isLearningEnabled() ? today.items : today.items.filter((item) => !isLearningActivity(item))
   const mandatory = visibleItems.filter((item) => item.requirementType === 'MANDATORY')
-  const assigned = filterLearningNames(dto.optionalAssignmentSummary?.assigned ?? [])
-  const choiceDone = dto.optionalAssignmentSummary?.completed ?? dto.optionalAssignmentSummary?.done ?? 0
-  const choiceTotal = dto.optionalAssignmentSummary?.total ?? assigned.length
+  const mustDone = mandatory.filter((item) => item.status === 'completed').length
+  const mustTotal = mandatory.length
+  const mustItems = mandatory.map((item) => item.name)
+  const choice = mergeChoiceProgress(report, dto, today, visibleItems)
+  const visibleDone = mustDone + choice.choiceDone
+  const visibleTotal = mustTotal + choice.choiceTotal
   return {
     ...report,
+    planDone: visibleTotal > 0 ? visibleDone : report.planDone,
+    planTotal: visibleTotal > 0 ? visibleTotal : report.planTotal,
     plan: {
       ...report.plan,
-      mustDone: mandatory.filter((item) => item.status === 'completed').length,
-      mustTotal: mandatory.length,
-      mustItems: mandatory.map((item) => item.name),
-      choiceDone,
-      choiceTotal,
-      choiceLabel: assigned.join('、'),
+      mustDone,
+      mustTotal,
+      mustItems,
+      ...choice,
     },
   }
 }
@@ -290,10 +327,12 @@ export function adaptReport(dto: ReportDto): DailyReport {
       )
   const mustTotal = learningEnabled
     ? (dto.weeklyPlanSummary?.mustTotal ?? 0)
-    : dto.weeklyPlanSummary?.mustItems
+    : Array.isArray(dto.weeklyPlanSummary?.mustItems)
       ? mustItems.length
       : (dto.weeklyPlanSummary?.mustTotal ?? 0)
-  const mustDone = Math.min(dto.weeklyPlanSummary?.mustDone ?? 0, mustTotal || Number.POSITIVE_INFINITY)
+  const mustDone = Math.min(dto.weeklyPlanSummary?.mustDone ?? 0, mustTotal)
+  const choiceDone = dto.weeklyPlanSummary?.choiceDone ?? assignment?.done ?? assignment?.completed ?? 0
+  const choiceTotal = dto.weeklyPlanSummary?.choiceTotal ?? assignment?.total ?? assigned.length
   return {
     date: dto.businessDate,
     dateLabel: formatDateLabel(dto.businessDate),
@@ -324,8 +363,8 @@ export function adaptReport(dto: ReportDto): DailyReport {
       mustDone: Number.isFinite(mustDone) ? mustDone : 0,
       mustTotal,
       mustItems,
-      choiceDone: dto.weeklyPlanSummary?.choiceDone ?? assignment?.done ?? assignment?.completed ?? 0,
-      choiceTotal: dto.weeklyPlanSummary?.choiceTotal ?? assignment?.total ?? assigned.length,
+      choiceDone,
+      choiceTotal,
       choiceLabel,
       weekDone: dto.weeklyPlanSummary?.weekDone ?? dto.weeklyPlanSummary?.completedToDate ?? 0,
       weekTotal: dto.weeklyPlanSummary?.weekTotal ?? dto.weeklyPlanSummary?.plannedToDate ?? 0,

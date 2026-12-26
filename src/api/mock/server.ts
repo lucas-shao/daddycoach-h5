@@ -31,6 +31,8 @@ type MockState = {
   englishDetails: Record<string, EnglishReportDetail>
   forceDateRollover: boolean
   reportOverrides: Map<string, unknown>
+  weeklyPlanOverrides: Map<string, unknown>
+  weeklyPlanFailures: Set<string>
 }
 
 const state: MockState = createState()
@@ -57,6 +59,8 @@ function createState(): MockState {
     englishDetails: structuredClone(mockEnglishDetails),
     forceDateRollover: false,
     reportOverrides: new Map(),
+    weeklyPlanOverrides: new Map(),
+    weeklyPlanFailures: new Set(),
   }
 }
 
@@ -87,6 +91,16 @@ export function seedMockNote(note: DadNoteDto): void {
 export function setMockReportOverride(date: string, report: unknown | null): void {
   if (report == null) state.reportOverrides.delete(date)
   else state.reportOverrides.set(date, report)
+}
+
+export function setMockWeeklyPlanOverride(weekStart: string, plan: unknown | null): void {
+  if (plan == null) state.weeklyPlanOverrides.delete(weekStart)
+  else state.weeklyPlanOverrides.set(weekStart, plan)
+}
+
+export function setMockWeeklyPlanFailure(weekStart: string, failed = true): void {
+  if (failed) state.weeklyPlanFailures.add(weekStart)
+  else state.weeklyPlanFailures.delete(weekStart)
 }
 
 function requestId(): string {
@@ -324,7 +338,11 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     const authError = requireAuth()
     if (authError) return authError
     const weekStart = decodeURIComponent(weeklyMatch[1] ?? '')
-    const plan = buildMockWeeklyPlan(weekStart)
+    if (state.weeklyPlanFailures.has(weekStart)) {
+      return fail(500, 'INTERNAL', '本周计划暂时无法加载')
+    }
+    const override = state.weeklyPlanOverrides.get(weekStart)
+    const plan = override ?? buildMockWeeklyPlan(weekStart)
     if (!plan) {
       return ok({
         weekStart,
