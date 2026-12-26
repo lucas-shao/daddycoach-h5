@@ -13,6 +13,7 @@ import {
   toNoteDto,
 } from './data'
 import type { DadNoteDto, DeviceItem, EnglishReportDetail, JobDto } from '../types'
+import { isLearningEnabled } from '../../app/featureFlags'
 
 type MockState = {
   authenticated: boolean
@@ -29,9 +30,15 @@ type MockState = {
   deletedRecords: Set<string>
   englishDetails: Record<string, EnglishReportDetail>
   forceDateRollover: boolean
+  reportOverrides: Map<string, unknown>
 }
 
 const state: MockState = createState()
+const requestedPaths: string[] = []
+
+export function getMockRequestedPaths(): string[] {
+  return [...requestedPaths]
+}
 
 function createState(): MockState {
   return {
@@ -49,6 +56,7 @@ function createState(): MockState {
     deletedRecords: new Set(),
     englishDetails: structuredClone(mockEnglishDetails),
     forceDateRollover: false,
+    reportOverrides: new Map(),
   }
 }
 
@@ -61,6 +69,7 @@ function seedAudio(): Map<string, { bytes: Uint8Array; durationSec: number }> {
 
 export function resetMockServer(): void {
   Object.assign(state, createState())
+  requestedPaths.length = 0
 }
 
 export function setMockAudioAsync(enabled: boolean): void {
@@ -73,6 +82,11 @@ export function setMockDateRollover(enabled: boolean): void {
 
 export function seedMockNote(note: DadNoteDto): void {
   state.notes.set(note.targetDate, note)
+}
+
+export function setMockReportOverride(date: string, report: unknown | null): void {
+  if (report == null) state.reportOverrides.delete(date)
+  else state.reportOverrides.set(date, report)
 }
 
 function requestId(): string {
@@ -188,6 +202,7 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   }
   const { path, search } = pathOf(input)
   const method = methodOf(input, init)
+  requestedPaths.push(path)
   if (import.meta.env.MODE !== 'test') {
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
@@ -329,17 +344,19 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     if (authError) return authError
     const date = decodeURIComponent(reportMatch[1] ?? '')
     if (date === '2026-12-19') return fail(500, 'INTERNAL', '日报暂时无法加载')
-    const report = buildMockReport(date)
+    const override = state.reportOverrides.get(date)
+    const report = override ?? buildMockReport(date)
     if (!report) return fail(404, 'NOT_FOUND', '这一天还没有日报')
     const tomorrowNote = state.notes.get(MOCK_TOMORROW) ?? null
-    const dadNote = state.notes.get(MOCK_BUSINESS_DATE) ?? null
-    return ok({ ...report, dadNote, tomorrowNote })
+    const dadNote = state.notes.get(date) ?? state.notes.get(MOCK_BUSINESS_DATE) ?? null
+    return ok({ ...(report as Record<string, unknown>), dadNote, tomorrowNote })
   }
 
   const mathMatch = path.match(/^\/reports\/([^/]+)\/math\/([^/]+)$/)
   if (mathMatch && method === 'GET') {
     const authError = requireAuth()
     if (authError) return authError
+    if (!isLearningEnabled()) return fail(404, 'FEATURE_DISABLED', '功能未开启')
     const date = decodeURIComponent(mathMatch[1] ?? '')
     const id = decodeURIComponent(mathMatch[2] ?? '')
     if (state.deletedRecords.has(`math-session:${id}`)) return fail(404, 'NOT_FOUND', '没有找到对应内容')
@@ -352,6 +369,7 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (englishMatch && method === 'GET') {
     const authError = requireAuth()
     if (authError) return authError
+    if (!isLearningEnabled()) return fail(404, 'FEATURE_DISABLED', '功能未开启')
     const date = decodeURIComponent(englishMatch[1] ?? '')
     const id = decodeURIComponent(englishMatch[2] ?? '')
     if (state.deletedRecords.has(`english-session:${id}`)) return fail(404, 'NOT_FOUND', '没有找到对应内容')
@@ -364,6 +382,7 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (learningMatch && method === 'DELETE') {
     const authError = requireAuth()
     if (authError) return authError
+    if (!isLearningEnabled()) return fail(404, 'FEATURE_DISABLED', '功能未开启')
     const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     const type = decodeURIComponent(learningMatch[1] ?? '')
@@ -376,6 +395,7 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (recordingMatch && method === 'DELETE') {
     const authError = requireAuth()
     if (authError) return authError
+    if (!isLearningEnabled()) return fail(404, 'FEATURE_DISABLED', '功能未开启')
     const writeError = requireWrite(input, init, method, path)
     if (writeError) return writeError
     const attemptId = decodeURIComponent(recordingMatch[1] ?? '')

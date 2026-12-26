@@ -28,7 +28,8 @@ describe('锁定契约信封与字段', () => {
     const dto = parseReport(buildMockReport('2026-12-22'))
     const view = adaptReport(dto)
     expect(view.tomorrow).toBe('2026-12-24')
-    expect(view.math?.variantFirstTry).toBeNull()
+    expect(view.math).toBeNull()
+    expect(view.english).toBeNull()
   })
 
   it('成功信封允许省略 data:null', async () => {

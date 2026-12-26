@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { adaptReport, mergeWeeklyPlanIntoReport, sameOriginMediaUrl } from '../src/api/adapt'
 import { parseEnglishDetail, parseMathDetail, parseReport } from '../src/api/validate'
 import type { ReportDto, WeeklyPlan } from '../src/api/types'
@@ -76,9 +76,19 @@ describe('真实后端契约适配', () => {
     expect(view.weekDays[0]?.date).toBe('2026-12-21')
     expect(view.interests[0]?.result).toBe('25 分钟')
     expect(view.interests[0]?.kind).toBe('piano')
+    expect(view.focusTips).toEqual([])
+    expect(view.math).toBeNull()
+    expect(view.english).toBeNull()
+    expect(view.incompleteReasons[0]?.itemName).toBe('说明')
+    expect(view.incompleteReasons[0]?.hasVoice).toBe(true)
+  })
+
+  it('开启学科开关时仍映射旧摘要字段', () => {
+    vi.stubEnv('VITE_FEATURE_LEARNING', 'true')
+    const view = adaptReport(parseReport(realReport))
     expect(view.focusTips).toEqual(['可以再看看今天的数学卡点。'])
     expect(view.english?.retryWords).toEqual(['usually'])
-    expect(view.incompleteReasons[0]?.hasVoice).toBe(true)
+    expect(view.math?.sessions[0]?.id).toBe('math-1')
   })
 
   it('用周计划补齐今日必打卡项目', () => {
@@ -123,9 +133,9 @@ describe('真实后端契约适配', () => {
       ],
     }
     const merged = mergeWeeklyPlanIntoReport(view, plan, realReport)
-    expect(merged.plan.mustItems).toEqual(['钢琴', '数学'])
+    expect(merged.plan.mustItems).toEqual(['钢琴'])
     expect(merged.plan.mustDone).toBe(1)
-    expect(merged.plan.mustTotal).toBe(2)
+    expect(merged.plan.mustTotal).toBe(1)
   })
 
   it('数学详情接受 sessionId，英文详情把 attempts 归到 target', () => {

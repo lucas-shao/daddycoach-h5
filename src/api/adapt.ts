@@ -1,4 +1,5 @@
 import { addCalendarDays, formatClock, formatDateLabel, mondayOfWeek, weekdayLabel } from './dates'
+import { filterLearningCopy, filterLearningNames, isLearningActivity, isLearningEnabled } from '../app/featureFlags'
 import type {
   DailyReport,
   DadNote,
@@ -144,8 +145,9 @@ export function adaptNote(note: DadNoteDto | null, targetDate: string): DadNote 
 export function mergeWeeklyPlanIntoReport(report: DailyReport, plan: WeeklyPlan, dto: ReportDto): DailyReport {
   const today = plan.days.find((day) => day.businessDate === report.date)
   if (!today) return report
-  const mandatory = today.items.filter((item) => item.requirementType === 'MANDATORY')
-  const assigned = dto.optionalAssignmentSummary?.assigned ?? []
+  const visibleItems = isLearningEnabled() ? today.items : today.items.filter((item) => !isLearningActivity(item))
+  const mandatory = visibleItems.filter((item) => item.requirementType === 'MANDATORY')
+  const assigned = filterLearningNames(dto.optionalAssignmentSummary?.assigned ?? [])
   const choiceDone = dto.optionalAssignmentSummary?.completed ?? dto.optionalAssignmentSummary?.done ?? 0
   const choiceTotal = dto.optionalAssignmentSummary?.total ?? assigned.length
   return {
@@ -165,6 +167,14 @@ export function mergeWeeklyPlanIntoReport(report: DailyReport, plan: WeeklyPlan,
 export function adaptReport(dto: ReportDto): DailyReport {
   const monday = mondayOfWeek(dto.businessDate)
   const summaryDays = dto.weeklyPlanSummary?.days ?? []
+  const learningEnabled = isLearningEnabled()
+  const checkIn = dto.checkInSummary ?? {
+    status: 'unscheduled',
+    completedAt: null,
+    streakDays: 0,
+    planDone: 0,
+    planTotal: 0,
+  }
   const weekDays = Array.from({ length: 7 }, (_, index) => {
     const day = summaryDays[index]
     const date = day?.date ?? day?.businessDate ?? addCalendarDays(monday, index)
@@ -184,25 +194,38 @@ export function adaptReport(dto: ReportDto): DailyReport {
     if (event.name) pbByName.set(event.name, label)
   }
   const assignment = dto.optionalAssignmentSummary
-  const assigned = assignment?.assigned ?? []
+  const assigned = filterLearningNames(assignment?.assigned ?? [])
+  const mustItems = filterLearningNames(dto.weeklyPlanSummary?.mustItems ?? [])
+  const rawChoiceLabel = dto.weeklyPlanSummary?.choiceLabel ?? assigned.join('、')
+  const choiceLabel = learningEnabled
+    ? rawChoiceLabel
+    : filterLearningNames(rawChoiceLabel.split(/\s*(?:→|、)\s*/).filter(Boolean)).join(
+        rawChoiceLabel.includes('→') ? ' → ' : '、',
+      )
+  const mustTotal = learningEnabled
+    ? (dto.weeklyPlanSummary?.mustTotal ?? 0)
+    : dto.weeklyPlanSummary?.mustItems
+      ? mustItems.length
+      : (dto.weeklyPlanSummary?.mustTotal ?? 0)
+  const mustDone = Math.min(dto.weeklyPlanSummary?.mustDone ?? 0, mustTotal || Number.POSITIVE_INFINITY)
   return {
     date: dto.businessDate,
     dateLabel: formatDateLabel(dto.businessDate),
     tomorrow: dto.tomorrow,
-    checkInStatus: normalizeCheckInStatus(dto.checkInSummary.status),
-    checkInLabel: CHECK_IN_LABEL[dto.checkInSummary.status] ?? '今天的安排',
+    checkInStatus: normalizeCheckInStatus(checkIn.status),
+    checkInLabel: CHECK_IN_LABEL[checkIn.status] ?? '今天的安排',
     completedAt: displayClock(
-      dto.checkInSummary.completedAt ?? (dto.checkInSummary as { checkedInAt?: string | null }).checkedInAt ?? null,
+      checkIn.completedAt ?? (checkIn as { checkedInAt?: string | null }).checkedInAt ?? null,
     ),
-    streakDays: dto.checkInSummary.streakDays ?? 0,
-    planDone: dto.checkInSummary.planDone ?? (dto.checkInSummary as { completedCount?: number }).completedCount ?? 0,
-    planTotal: dto.checkInSummary.planTotal ?? (dto.checkInSummary as { plannedCount?: number }).plannedCount ?? 0,
+    streakDays: checkIn.streakDays ?? 0,
+    planDone: checkIn.planDone ?? (checkIn as { completedCount?: number }).completedCount ?? 0,
+    planTotal: checkIn.planTotal ?? (checkIn as { plannedCount?: number }).plannedCount ?? 0,
     syncedAt: dto.generatedAt,
     sourceVersion: dto.sourceVersion,
     incompleteReasons: (dto.incompleteReasons ?? []).map((reason) => ({
       id: reason.id,
       time: formatClock(reason.createdAt),
-      itemName: reason.items.join('、') || '说明',
+      itemName: filterLearningNames(reason.items).join('、') || '说明',
       statusLabel: reason.completedLater ? '后来完成了' : (reason.reasonTag ?? '已说明原因'),
       transcriptText: reason.contentDeleted ? '' : (reason.transcript ?? ''),
       hasVoice: reason.hasVoice && !reason.contentDeleted,
@@ -212,16 +235,18 @@ export function adaptReport(dto: ReportDto): DailyReport {
     })),
     weekDays,
     plan: {
-      mustDone: dto.weeklyPlanSummary?.mustDone ?? 0,
-      mustTotal: dto.weeklyPlanSummary?.mustTotal ?? 0,
-      mustItems: dto.weeklyPlanSummary?.mustItems ?? [],
+      mustDone: Number.isFinite(mustDone) ? mustDone : 0,
+      mustTotal,
+      mustItems,
       choiceDone: dto.weeklyPlanSummary?.choiceDone ?? assignment?.done ?? assignment?.completed ?? 0,
       choiceTotal: dto.weeklyPlanSummary?.choiceTotal ?? assignment?.total ?? assigned.length,
-      choiceLabel: dto.weeklyPlanSummary?.choiceLabel ?? assigned.join('、'),
+      choiceLabel,
       weekDone: dto.weeklyPlanSummary?.weekDone ?? dto.weeklyPlanSummary?.completedToDate ?? 0,
       weekTotal: dto.weeklyPlanSummary?.weekTotal ?? dto.weeklyPlanSummary?.plannedToDate ?? 0,
     },
-    interests: (dto.activitySummary ?? []).map((item, index) => {
+    interests: (dto.activitySummary ?? [])
+      .filter((item) => learningEnabled || !isLearningActivity(item))
+      .map((item, index) => {
       const id = item.id ?? `${item.name}-${item.completedAt ?? index}`
       const deltaLabel = pbByActivity.get(id) ?? pbByName.get(item.name) ?? (item.isBreakthrough && item.delta != null ? `比上次多 ${item.delta}` : null)
       return {
@@ -234,36 +259,42 @@ export function adaptReport(dto: ReportDto): DailyReport {
         deltaLabel,
       }
     }),
-    math: dto.mathSummary
-      ? {
-          tutoringCount: dto.mathSummary.tutoringCount ?? dto.mathSummary.sessions ?? dto.mathSummary.items?.length ?? 0,
-          variantFirstTry: formatRate(dto.mathSummary.variantFirstTry ?? dto.mathSummary.firstIndependentCorrectRate ?? null),
-          stuckPoint: dto.mathSummary.stuckPoint ?? null,
-          challengeDone: dto.challengeSummary?.done ?? (dto.challengeSummary as { completed?: number } | null)?.completed ?? 0,
-          challengeTotal: dto.challengeSummary?.total ?? 0,
-          firstTryCorrect: dto.challengeSummary?.firstTryCorrect ?? (dto.challengeSummary as { firstCorrect?: number } | null)?.firstCorrect ?? 0,
-          newlyMastered: dto.challengeSummary?.newlyMastered ?? (dto.challengeSummary as { mastered?: number } | null)?.mastered ?? 0,
-          masteredHint: dto.challengeSummary?.masteredHint ?? null,
-          challengeRatio: dto.challengeSummary?.ratio ?? null,
-          detail: dto.mathSummary.detail ?? null,
-          sessions: (dto.mathSummary.items ?? []).map((item, index) => ({
-            id: item.sessionId,
-            title: item.title?.trim() || `辅导 ${index + 1}`,
-          })),
-        }
-      : null,
-    english: dto.englishSummary
-      ? {
-          sentenceCount: dto.englishSummary.sentenceCount ?? dto.englishSummary.distinctSentences ?? 0,
-          retryWords: dto.englishSummary.retryWords ?? dto.englishSummary.focusWords ?? [],
-          detail: dto.englishSummary.detail ?? null,
-          sessions: (dto.englishSummary.items ?? []).map((item, index) => ({
-            id: item.sessionId,
-            title: item.title?.trim() || `跟读 ${index + 1}`,
-          })),
-        }
-      : null,
-    focusTips: (dto.attentionItems ?? []).map(attentionText).filter((item): item is string => Boolean(item)).slice(0, 2),
+    math:
+      learningEnabled && dto.mathSummary
+        ? {
+            tutoringCount: dto.mathSummary.tutoringCount ?? dto.mathSummary.sessions ?? dto.mathSummary.items?.length ?? 0,
+            variantFirstTry: formatRate(dto.mathSummary.variantFirstTry ?? dto.mathSummary.firstIndependentCorrectRate ?? null),
+            stuckPoint: dto.mathSummary.stuckPoint ?? null,
+            challengeDone: dto.challengeSummary?.done ?? (dto.challengeSummary as { completed?: number } | null)?.completed ?? 0,
+            challengeTotal: dto.challengeSummary?.total ?? 0,
+            firstTryCorrect:
+              dto.challengeSummary?.firstTryCorrect ?? (dto.challengeSummary as { firstCorrect?: number } | null)?.firstCorrect ?? 0,
+            newlyMastered:
+              dto.challengeSummary?.newlyMastered ?? (dto.challengeSummary as { mastered?: number } | null)?.mastered ?? 0,
+            masteredHint: dto.challengeSummary?.masteredHint ?? null,
+            challengeRatio: dto.challengeSummary?.ratio ?? null,
+            detail: dto.mathSummary.detail ?? null,
+            sessions: (dto.mathSummary.items ?? []).map((item, index) => ({
+              id: item.sessionId,
+              title: item.title?.trim() || `辅导 ${index + 1}`,
+            })),
+          }
+        : null,
+    english:
+      learningEnabled && dto.englishSummary
+        ? {
+            sentenceCount: dto.englishSummary.sentenceCount ?? dto.englishSummary.distinctSentences ?? 0,
+            retryWords: dto.englishSummary.retryWords ?? dto.englishSummary.focusWords ?? [],
+            detail: dto.englishSummary.detail ?? null,
+            sessions: (dto.englishSummary.items ?? []).map((item, index) => ({
+              id: item.sessionId,
+              title: item.title?.trim() || `跟读 ${index + 1}`,
+            })),
+          }
+        : null,
+    focusTips: filterLearningCopy(
+      (dto.attentionItems ?? []).map(attentionText).filter((item): item is string => Boolean(item)),
+    ).slice(0, 2),
     summary: dto.summary,
     aiNotice: aiNoticeFromReport(dto),
     dadNoteTranscriptionAvailable: dto.dadNoteTranscriptionAvailable,

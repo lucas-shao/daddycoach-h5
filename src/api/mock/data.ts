@@ -9,6 +9,7 @@ import type {
   WeeklyPlan,
 } from '../types'
 import { addCalendarDays, mondayOfWeek } from '../dates'
+import { isLearningEnabled } from '../../app/featureFlags'
 
 export const MOCK_BUSINESS_DATE = '2026-12-23'
 export const MOCK_TOMORROW = '2026-12-24'
@@ -31,6 +32,12 @@ function weekDays(selected: string) {
 }
 
 export function buildMockReport(date: string): ReportDto | null {
+  const report = buildCheckinMockReport(date)
+  if (!report) return null
+  return isLearningEnabled() ? attachLearningMock(report) : report
+}
+
+function buildCheckinMockReport(date: string): ReportDto | null {
   const base = {
     serverBusinessDate: MOCK_BUSINESS_DATE,
     tomorrow: MOCK_TOMORROW,
@@ -84,15 +91,15 @@ export function buildMockReport(date: string): ReportDto | null {
         status: 'checked_in',
         completedAt: '19:46',
         streakDays: 5,
-        planDone: 3,
-        planTotal: 3,
+        planDone: 2,
+        planTotal: 2,
       },
       weeklyPlanSummary: {
-        weekDone: 8,
-        weekTotal: 9,
-        mustDone: 2,
-        mustTotal: 2,
-        mustItems: ['钢琴', '英文'],
+        weekDone: 4,
+        weekTotal: 8,
+        mustDone: 1,
+        mustTotal: 1,
+        mustItems: ['钢琴'],
         choiceDone: 1,
         choiceTotal: 1,
         choiceLabel: '舞蹈 → 跳绳',
@@ -100,7 +107,16 @@ export function buildMockReport(date: string): ReportDto | null {
       },
       activitySummary: [
         { id: 'piano', kind: 'piano', name: '钢琴', result: '25 分钟', time: '18:28' },
-        { id: 'jump-rope', kind: 'jump_rope', name: '跳绳', result: '128 个', time: '18:46' },
+        {
+          id: 'jump-rope',
+          kind: 'jump_rope',
+          name: '跳绳',
+          result: '128 个',
+          time: '18:46',
+          isBreakthrough: true,
+          delta: 8,
+        },
+        { id: 'dance', kind: 'other', name: '舞蹈', result: '20 分钟', time: '19:05' },
       ],
       pbEvents: [{ id: 'pb-jump', activityId: 'jump-rope', label: '比上次多 8 个' }],
       optionalAssignmentSummary: { fromItem: '舞蹈', toItem: '跳绳', done: 1, total: 1 },
@@ -117,6 +133,95 @@ export function buildMockReport(date: string): ReportDto | null {
           contentDeleted: false,
         },
       ],
+      challengeSummary: null,
+      mathSummary: null,
+      englishSummary: null,
+      attentionItems: ['跳绳刷新了最好成绩，可以问问她今天的节奏。'],
+    }
+  }
+
+  if (date === '2026-12-22') {
+    return {
+      ...base,
+      businessDate: date,
+      checkInSummary: {
+        status: 'incomplete',
+        completedAt: null,
+        streakDays: 4,
+        planDone: 1,
+        planTotal: 2,
+      },
+      weeklyPlanSummary: {
+        weekDone: 3,
+        weekTotal: 8,
+        mustDone: 1,
+        mustTotal: 1,
+        mustItems: ['钢琴'],
+        choiceDone: 0,
+        choiceTotal: 1,
+        choiceLabel: '舞蹈',
+        days: weekDays(date),
+      },
+      activitySummary: [{ id: 'piano', kind: 'piano', name: '钢琴', result: '20 分钟', time: '18:10' }],
+      pbEvents: [],
+      optionalAssignmentSummary: { fromItem: '舞蹈', toItem: null, done: 0, total: 1 },
+      incompleteReasons: [],
+      challengeSummary: null,
+      mathSummary: null,
+      englishSummary: null,
+      attentionItems: ['可以问问舞蹈练习卡在哪一步。'],
+    }
+  }
+
+  if (date === '2026-12-21') {
+    return {
+      ...base,
+      businessDate: date,
+      checkInSummary: {
+        status: 'checked_in',
+        completedAt: '19:12',
+        streakDays: 3,
+        planDone: 2,
+        planTotal: 2,
+      },
+      weeklyPlanSummary: {
+        weekDone: 1,
+        weekTotal: 8,
+        mustDone: 1,
+        mustTotal: 1,
+        mustItems: ['钢琴'],
+        choiceDone: 0,
+        choiceTotal: 0,
+        choiceLabel: '',
+        days: weekDays(date),
+      },
+      activitySummary: [{ id: 'piano', kind: 'piano', name: '钢琴', result: '22 分钟', time: '18:05' }],
+      pbEvents: [],
+      optionalAssignmentSummary: null,
+      incompleteReasons: [],
+      challengeSummary: null,
+      mathSummary: null,
+      englishSummary: null,
+      attentionItems: [],
+    }
+  }
+
+  return null
+}
+
+function attachLearningMock(report: ReportDto): ReportDto {
+  if (report.businessDate === '2026-12-23') {
+    return {
+      ...report,
+      checkInSummary: { ...report.checkInSummary, planDone: 3, planTotal: 3 },
+      weeklyPlanSummary: {
+        ...report.weeklyPlanSummary,
+        weekDone: 8,
+        weekTotal: 9,
+        mustDone: 2,
+        mustTotal: 2,
+        mustItems: ['钢琴', '英文'],
+      },
       challengeSummary: {
         done: 1,
         total: 1,
@@ -144,33 +249,18 @@ export function buildMockReport(date: string): ReportDto | null {
       attentionItems: ['听听她是怎么想到先求彩笔总数的。', '和她一起慢慢读一遍 usually。'],
     }
   }
-
-  if (date === '2026-12-22') {
+  if (report.businessDate === '2026-12-22') {
     return {
-      ...base,
-      businessDate: date,
-      checkInSummary: {
-        status: 'incomplete',
-        completedAt: null,
-        streakDays: 4,
-        planDone: 2,
-        planTotal: 3,
-      },
+      ...report,
+      checkInSummary: { ...report.checkInSummary, planDone: 2, planTotal: 3 },
       weeklyPlanSummary: {
+        ...report.weeklyPlanSummary,
         weekDone: 7,
         weekTotal: 9,
         mustDone: 2,
         mustTotal: 2,
         mustItems: ['钢琴', '英文'],
-        choiceDone: 0,
-        choiceTotal: 1,
-        choiceLabel: '舞蹈',
-        days: weekDays(date),
       },
-      activitySummary: [{ id: 'piano', kind: 'piano', name: '钢琴', result: '20 分钟', time: '18:10' }],
-      pbEvents: [],
-      optionalAssignmentSummary: { fromItem: '舞蹈', toItem: null, done: 0, total: 1 },
-      incompleteReasons: [],
       challengeSummary: {
         done: 0,
         total: 1,
@@ -192,49 +282,28 @@ export function buildMockReport(date: string): ReportDto | null {
         detail: '三句跟读已完成。',
         items: [{ sessionId: 'eng-school', title: 'I go to school by bus.' }],
       },
-      attentionItems: ['可以问问舞蹈练习卡在哪一步。'],
     }
   }
-
-  if (date === '2026-12-21') {
+  if (report.businessDate === '2026-12-21') {
     return {
-      ...base,
-      businessDate: date,
-      checkInSummary: {
-        status: 'checked_in',
-        completedAt: '19:12',
-        streakDays: 3,
-        planDone: 2,
-        planTotal: 2,
-      },
+      ...report,
       weeklyPlanSummary: {
+        ...report.weeklyPlanSummary,
         weekDone: 4,
         weekTotal: 9,
         mustDone: 2,
         mustTotal: 2,
         mustItems: ['钢琴', '英文'],
-        choiceDone: 0,
-        choiceTotal: 0,
-        choiceLabel: '',
-        days: weekDays(date),
       },
-      activitySummary: [{ id: 'piano', kind: 'piano', name: '钢琴', result: '22 分钟', time: '18:05' }],
-      pbEvents: [],
-      optionalAssignmentSummary: null,
-      incompleteReasons: [],
-      challengeSummary: null,
-      mathSummary: null,
       englishSummary: {
         sentenceCount: 2,
         retryWords: [],
         detail: '两句跟读已完成。',
         items: [{ sessionId: 'eng-school', title: 'I go to school by bus.' }],
       },
-      attentionItems: [],
     }
   }
-
-  return null
+  return report
 }
 
 export function toNoteDto(input: {
@@ -285,6 +354,64 @@ function planItem(
 }
 
 export function buildMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
+  const plan = buildCheckinMockWeeklyPlan(weekStart)
+  if (!plan) return null
+  return isLearningEnabled() ? attachLearningMockPlan(plan) : plan
+}
+
+function attachLearningMockPlan(plan: WeeklyPlan): WeeklyPlan {
+  return {
+    ...plan,
+    days: plan.days.map((day) => {
+      if (day.businessDate === '2026-12-21') {
+        return {
+          ...day,
+          items: [...day.items, planItem('p-21-english', '英文', 'english', 'MANDATORY', 'completed', true, 2)],
+          mandatoryCount: 2,
+        }
+      }
+      if (day.businessDate === '2026-12-22') {
+        return {
+          ...day,
+          items: [
+            day.items[0]!,
+            planItem('p-22-english', '英文', 'english', 'MANDATORY', 'completed', true, 2),
+            ...day.items.slice(1),
+          ],
+          mandatoryCount: 2,
+        }
+      }
+      if (day.businessDate === '2026-12-23') {
+        return {
+          ...day,
+          items: [
+            day.items[0]!,
+            planItem('p-23-english', '英文', 'english', 'MANDATORY', 'completed', true, 2),
+            ...day.items.slice(1),
+          ],
+          mandatoryCount: 2,
+        }
+      }
+      if (day.businessDate === '2026-12-24') {
+        return {
+          ...day,
+          items: [day.items[0]!, planItem('p-24-math', '数学', 'math', 'MANDATORY', 'pending', false, 2)],
+          mandatoryCount: 2,
+          poolCount: 0,
+        }
+      }
+      if (day.businessDate === '2026-12-25') {
+        return {
+          ...day,
+          items: [planItem('p-25-english', '英文', 'english', 'MANDATORY', 'pending', false, 1)],
+        }
+      }
+      return day
+    }),
+  }
+}
+
+function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
   if (weekStart !== '2026-12-21') return null
   return {
     weekStart,
@@ -297,11 +424,8 @@ export function buildMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         businessDate: '2026-12-21',
         editable: false,
         isRestDay: false,
-        items: [
-          planItem('p-21-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
-          planItem('p-21-english', '英文', 'english', 'MANDATORY', 'completed', true, 2),
-        ],
-        mandatoryCount: 2,
+        items: [planItem('p-21-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1)],
+        mandatoryCount: 1,
         poolCount: 0,
         expectedDrawCount: 0,
       },
@@ -311,10 +435,9 @@ export function buildMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         isRestDay: false,
         items: [
           planItem('p-22-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
-          planItem('p-22-english', '英文', 'english', 'MANDATORY', 'completed', true, 2),
-          planItem('p-22-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 3),
+          planItem('p-22-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 2),
         ],
-        mandatoryCount: 2,
+        mandatoryCount: 1,
         poolCount: 1,
         expectedDrawCount: 1,
       },
@@ -324,11 +447,10 @@ export function buildMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         isRestDay: false,
         items: [
           planItem('p-23-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
-          planItem('p-23-english', '英文', 'english', 'MANDATORY', 'completed', true, 2),
-          planItem('p-23-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 3),
-          planItem('p-23-rope', '跳绳', 'rope', 'OPTIONAL_POOL', 'completed', true, 4),
+          planItem('p-23-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 2),
+          planItem('p-23-rope', '跳绳', 'rope', 'OPTIONAL_POOL', 'completed', true, 3),
         ],
-        mandatoryCount: 2,
+        mandatoryCount: 1,
         poolCount: 2,
         expectedDrawCount: 1,
       },
@@ -338,17 +460,18 @@ export function buildMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         isRestDay: false,
         items: [
           planItem('p-24-piano', '钢琴', 'piano', 'MANDATORY', 'pending', false, 1),
-          planItem('p-24-math', '数学', 'math', 'MANDATORY', 'pending', false, 2),
+          planItem('p-24-juggle', '颠球', 'juggling', 'OPTIONAL_POOL', 'pending', false, 2),
+          planItem('p-24-custom', '手工', 'custom-craft', 'OPTIONAL_POOL', 'pending', false, 3),
         ],
-        mandatoryCount: 2,
-        poolCount: 0,
-        expectedDrawCount: 0,
+        mandatoryCount: 1,
+        poolCount: 2,
+        expectedDrawCount: 1,
       },
       {
         businessDate: '2026-12-25',
         editable: true,
         isRestDay: false,
-        items: [planItem('p-25-english', '英文', 'english', 'MANDATORY', 'pending', false, 1)],
+        items: [planItem('p-25-rope', '跳绳', 'rope', 'MANDATORY', 'pending', false, 1)],
         mandatoryCount: 1,
         poolCount: 0,
         expectedDrawCount: 0,
