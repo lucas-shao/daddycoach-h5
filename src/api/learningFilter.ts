@@ -20,7 +20,9 @@ export function filterWeeklyPlan(plan: WeeklyPlan): WeeklyPlan {
 
 export function filterReportDto(dto: ReportDto): ReportDto {
   if (isLearningEnabled()) return dto
-  const mustItems = filterLearningNames(dto.weeklyPlanSummary?.mustItems)
+  const originalMustItems = dto.weeklyPlanSummary?.mustItems
+  const filteredMustItems = Array.isArray(originalMustItems) ? filterLearningNames(originalMustItems) : undefined
+  const mustItems = filteredMustItems ?? originalMustItems
   const assigned = dto.optionalAssignmentSummary?.assigned
     ? filterLearningNames(dto.optionalAssignmentSummary.assigned)
     : dto.optionalAssignmentSummary?.assigned
@@ -33,7 +35,7 @@ export function filterReportDto(dto: ReportDto): ReportDto {
       ? {
           ...dto.weeklyPlanSummary,
           mustItems,
-          mustTotal: dto.weeklyPlanSummary.mustItems ? mustItems.length : dto.weeklyPlanSummary.mustTotal,
+          mustTotal: filteredMustItems ? filteredMustItems.length : dto.weeklyPlanSummary.mustTotal,
           choiceLabel: dto.weeklyPlanSummary.choiceLabel
             ? filterLearningNames(dto.weeklyPlanSummary.choiceLabel.split(/\s*(?:→|、)\s*/).filter(Boolean)).join(
                 dto.weeklyPlanSummary.choiceLabel.includes('→') ? ' → ' : '、',
