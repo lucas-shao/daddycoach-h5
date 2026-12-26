@@ -1,6 +1,14 @@
 import { api, apiJson, newIdempotencyKey } from './client'
 import { endpoints } from './endpoints'
-import { adaptFamilySettings, adaptNote, adaptReport, defaultAvatarUrl, mergeWeeklyPlanIntoReport, sameOriginMediaUrl } from './adapt'
+import {
+  adaptFamilySettings,
+  adaptNote,
+  adaptReport,
+  defaultAvatarUrl,
+  markPlanDetailsUnavailable,
+  mergeWeeklyPlanIntoReport,
+  sameOriginMediaUrl,
+} from './adapt'
 import { filterReportDto, filterWeeklyPlan } from './learningFilter'
 import { mondayOfWeek } from './dates'
 import {
@@ -98,33 +106,58 @@ export async function hydrateFamily(): Promise<void> {
   })
 }
 
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof Error && error.name === 'AbortError')
+  )
+}
+
+function reportHasPlanProgress(report: DailyReport): boolean {
+  return report.planTotal > 0 || report.planDone > 0
+}
+
+function weeklyPlanDay(plan: WeeklyPlan, businessDate: string) {
+  return plan.days.find((day) => day.businessDate === businessDate) ?? null
+}
+
+function weeklyPlanDayMissingItems(plan: WeeklyPlan, businessDate: string): boolean {
+  const day = weeklyPlanDay(plan, businessDate)
+  return !day || day.items.length === 0
+}
+
+async function attachWeeklyPlanDetails(
+  adapted: DailyReport,
+  businessDate: string,
+  signal?: AbortSignal,
+): Promise<DailyReport> {
+  const weekStart = mondayOfWeek(businessDate)
+  let plan = await fetchWeeklyPlan(weekStart, signal)
+  if (reportHasPlanProgress(adapted) && weeklyPlanDayMissingItems(plan, businessDate)) {
+    plan = await fetchWeeklyPlan(weekStart, signal)
+  }
+  const day = weeklyPlanDay(plan, businessDate)
+  if (!day) return markPlanDetailsUnavailable(adapted)
+  const merged = mergeWeeklyPlanIntoReport(adapted, plan)
+  if (reportHasPlanProgress(adapted) && merged.plan.items.length === 0) {
+    return markPlanDetailsUnavailable(adapted)
+  }
+  return merged
+}
+
 export async function fetchReport(date: string, signal?: AbortSignal): Promise<DailyReport> {
   const data = await apiJson<unknown>(endpoints.report(date), { signal })
   const parsed = parseReport(data)
   const dto = filterReportDto(parsed)
   let adapted = adaptReport(dto)
-  const originalMustItems = parsed.weeklyPlanSummary?.mustItems
-  const missingMustItems = !Array.isArray(dto.weeklyPlanSummary?.mustItems)
-  const filteredMustItems =
-    Array.isArray(originalMustItems) &&
-    Array.isArray(dto.weeklyPlanSummary?.mustItems) &&
-    dto.weeklyPlanSummary.mustItems.length !== originalMustItems.length
-  const emptyVisiblePlan = adapted.plan.mustTotal === 0 && adapted.plan.choiceTotal === 0 && adapted.planTotal > 0
-  if (missingMustItems || emptyVisiblePlan || filteredMustItems) {
-    try {
-      const plan = await fetchWeeklyPlan(mondayOfWeek(dto.businessDate), signal)
-      adapted = mergeWeeklyPlanIntoReport(adapted, plan, dto)
-    } catch {
-      // 周计划详情缺失时仍展示日报事实卡
-    }
+  try {
+    adapted = await attachWeeklyPlanDetails(adapted, dto.businessDate, signal)
+  } catch (error) {
+    if (isAbortError(error) || signal?.aborted) throw error
+    adapted = markPlanDetailsUnavailable(adapted)
   }
-  if (filteredMustItems) {
-    const visibleTotal = adapted.plan.mustTotal + adapted.plan.choiceTotal
-    adapted = {
-      ...adapted,
-      planDone: adapted.plan.mustDone + adapted.plan.choiceDone,
-      planTotal: visibleTotal,
-    }
+  if (adapted.date !== date) {
+    return adapted
   }
   const cached = reportSnapshots.get(date)
   if (cached && adapted.sourceVersion < cached.sourceVersion) {

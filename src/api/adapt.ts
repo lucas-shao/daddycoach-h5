@@ -1,14 +1,17 @@
 import { addCalendarDays, formatClock, formatDateLabel, mondayOfWeek, weekdayLabel } from './dates'
 import { filterLearningCopy, filterLearningNames, isLearningActivity, isLearningEnabled } from '../app/featureFlags'
+import { visibleWeeklyPlanItems } from './learningFilter'
 import type {
   DailyReport,
   DadNote,
   DadNoteDto,
   FamilyConfig,
   FamilySettings,
+  PlanItemView,
   PlaybackTicket,
   ReportDto,
   WeeklyPlan,
+  WeeklyPlanItem,
 } from './types'
 import { DEFAULT_DAD_AVATAR } from './types'
 
@@ -234,61 +237,41 @@ export function adaptNote(note: DadNoteDto | null, targetDate: string): DadNote 
   }
 }
 
-function mergeChoiceProgress(
-  report: DailyReport,
-  dto: ReportDto,
-  today: WeeklyPlan['days'][number],
-  visibleItems: WeeklyPlan['days'][number]['items'],
-): Pick<DailyReport['plan'], 'choiceDone' | 'choiceTotal' | 'choiceLabel'> {
-  const assignment = dto.optionalAssignmentSummary
-  if (assignment) {
-    const assigned = filterLearningNames(assignment.assigned ?? [])
-    return {
-      choiceDone: assignment.completed ?? assignment.done ?? report.plan.choiceDone,
-      choiceTotal: assignment.total ?? (assigned.length > 0 ? assigned.length : report.plan.choiceTotal),
-      choiceLabel: assigned.length > 0 ? assigned.join('、') : report.plan.choiceLabel,
-    }
-  }
-  if (report.plan.choiceTotal > 0 || report.plan.choiceLabel) {
-    return {
-      choiceDone: report.plan.choiceDone,
-      choiceTotal: report.plan.choiceTotal,
-      choiceLabel: report.plan.choiceLabel,
-    }
-  }
-  const pool = visibleItems.filter((item) => item.requirementType === 'OPTIONAL_POOL')
-  if (pool.length === 0) {
-    return { choiceDone: 0, choiceTotal: 0, choiceLabel: '' }
-  }
-  const draw = today.expectedDrawCount > 0 ? today.expectedDrawCount : pool.length
+export function planItemDisplayStatus(item: WeeklyPlanItem): PlanItemView['status'] {
+  if (item.status === 'completed') return 'completed'
+  if (item.locked) return 'locked'
+  return 'pending'
+}
+
+export function markPlanDetailsUnavailable(report: DailyReport): DailyReport {
   return {
-    choiceDone: Math.min(pool.filter((item) => item.status === 'completed').length, draw),
-    choiceTotal: draw,
-    choiceLabel: pool.map((item) => item.name).join('、'),
+    ...report,
+    plan: {
+      ...report.plan,
+      items: [],
+      detailsAvailable: false,
+    },
   }
 }
 
-export function mergeWeeklyPlanIntoReport(report: DailyReport, plan: WeeklyPlan, dto: ReportDto): DailyReport {
+export function mergeWeeklyPlanIntoReport(report: DailyReport, plan: WeeklyPlan): DailyReport {
   const today = plan.days.find((day) => day.businessDate === report.date)
-  if (!today) return report
-  const visibleItems = isLearningEnabled() ? today.items : today.items.filter((item) => !isLearningActivity(item))
-  const mandatory = visibleItems.filter((item) => item.requirementType === 'MANDATORY')
-  const mustDone = mandatory.filter((item) => item.status === 'completed').length
-  const mustTotal = mandatory.length
-  const mustItems = mandatory.map((item) => item.name)
-  const choice = mergeChoiceProgress(report, dto, today, visibleItems)
-  const visibleDone = mustDone + choice.choiceDone
-  const visibleTotal = mustTotal + choice.choiceTotal
+  if (!today) return markPlanDetailsUnavailable(report)
+  const items = visibleWeeklyPlanItems(today.items).map((item) => ({
+    id: item.id,
+    name: item.name,
+    code: item.code,
+    status: planItemDisplayStatus(item),
+    locked: item.locked,
+  }))
   return {
     ...report,
-    planDone: visibleTotal > 0 ? visibleDone : report.planDone,
-    planTotal: visibleTotal > 0 ? visibleTotal : report.planTotal,
+    planDone: items.filter((item) => item.status === 'completed').length,
+    planTotal: items.length,
     plan: {
       ...report.plan,
-      mustDone,
-      mustTotal,
-      mustItems,
-      ...choice,
+      items,
+      detailsAvailable: true,
     },
   }
 }
@@ -316,23 +299,6 @@ export function adaptReport(dto: ReportDto): DailyReport {
   })
   const pbEvents = dto.pbEvents ?? []
   const usedPbEvents = new Set<number>()
-  const assignment = dto.optionalAssignmentSummary
-  const assigned = filterLearningNames(assignment?.assigned ?? [])
-  const mustItems = filterLearningNames(dto.weeklyPlanSummary?.mustItems ?? [])
-  const rawChoiceLabel = dto.weeklyPlanSummary?.choiceLabel ?? assigned.join('、')
-  const choiceLabel = learningEnabled
-    ? rawChoiceLabel
-    : filterLearningNames(rawChoiceLabel.split(/\s*(?:→|、)\s*/).filter(Boolean)).join(
-        rawChoiceLabel.includes('→') ? ' → ' : '、',
-      )
-  const mustTotal = learningEnabled
-    ? (dto.weeklyPlanSummary?.mustTotal ?? 0)
-    : Array.isArray(dto.weeklyPlanSummary?.mustItems)
-      ? mustItems.length
-      : (dto.weeklyPlanSummary?.mustTotal ?? 0)
-  const mustDone = Math.min(dto.weeklyPlanSummary?.mustDone ?? 0, mustTotal)
-  const choiceDone = dto.weeklyPlanSummary?.choiceDone ?? assignment?.done ?? assignment?.completed ?? 0
-  const choiceTotal = dto.weeklyPlanSummary?.choiceTotal ?? assignment?.total ?? assigned.length
   return {
     date: dto.businessDate,
     dateLabel: formatDateLabel(dto.businessDate),
@@ -360,12 +326,8 @@ export function adaptReport(dto: ReportDto): DailyReport {
     })),
     weekDays,
     plan: {
-      mustDone: Number.isFinite(mustDone) ? mustDone : 0,
-      mustTotal,
-      mustItems,
-      choiceDone,
-      choiceTotal,
-      choiceLabel,
+      items: [],
+      detailsAvailable: false,
       weekDone: dto.weeklyPlanSummary?.weekDone ?? dto.weeklyPlanSummary?.completedToDate ?? 0,
       weekTotal: dto.weeklyPlanSummary?.weekTotal ?? dto.weeklyPlanSummary?.plannedToDate ?? 0,
     },

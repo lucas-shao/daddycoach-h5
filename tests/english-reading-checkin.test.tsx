@@ -13,8 +13,8 @@ import { filterReportDto, filterWeeklyPlan } from '../src/api/learningFilter'
 import { isLearningActivity, LEARNING_COPY_RE } from '../src/app/featureFlags'
 import { sanitizeReturnPath } from '../src/app/safeRedirect'
 import { buildMockReport, toNoteDto } from '../src/api/mock/data'
-import { getMockRequestedPaths, seedMockNote, setMockReportOverride } from '../src/api/mock/server'
-import type { ReportDto, WeeklyPlan } from '../src/api/types'
+import { getMockRequestedPaths, seedMockNote, setMockReportOverride, setMockWeeklyPlanOverride } from '../src/api/mock/server'
+import type { ReportDto, WeeklyPlan, WeeklyPlanItem } from '../src/api/types'
 
 async function loginSession() {
   const csrf = await fetchCsrf()
@@ -44,6 +44,54 @@ function baseSample(overrides: Partial<ReportDto> = {}): ReportDto {
     englishSummary: null,
     challengeSummary: null,
     ...overrides,
+  }
+}
+
+function englishReadingItem(
+  id: string,
+  name: string,
+  code: string,
+  status: WeeklyPlanItem['status'],
+  displayOrder: number,
+): WeeklyPlanItem {
+  return {
+    id,
+    activityTypeId: `type-${code}`,
+    code,
+    name,
+    category: 'interest',
+    requirementType: 'MANDATORY',
+    displayOrder,
+    status,
+    locked: status === 'completed',
+  }
+}
+
+function englishReadingWeek(
+  businessDate: string,
+  englishStatus: WeeklyPlanItem['status'],
+  readingStatus: WeeklyPlanItem['status'],
+): WeeklyPlan {
+  return {
+    weekStart: '2026-12-21',
+    weekEnd: '2026-12-27',
+    status: 'saved',
+    version: 2,
+    editable: false,
+    days: [
+      {
+        businessDate,
+        editable: false,
+        isRestDay: false,
+        items: [
+          englishReadingItem('p-en', '英语', 'english_daily', englishStatus, 1),
+          englishReadingItem('p-rd', '阅读', 'reading', readingStatus, 2),
+        ],
+        mandatoryCount: 2,
+        poolCount: 0,
+        expectedDrawCount: 0,
+      },
+    ],
   }
 }
 
@@ -162,8 +210,8 @@ describe('英语阅读过滤规则', () => {
     }
     const filteredPlan = filterWeeklyPlan(plan)
     expect(filteredPlan.days[0]?.items.map((item) => item.name)).toEqual(['英语', '阅读'])
-    expect(filteredPlan.days[0]?.mandatoryCount).toBe(1)
-    expect(filteredPlan.days[0]?.poolCount).toBe(1)
+    expect(filteredPlan.days[0]?.mandatoryCount).toBe(2)
+    expect(filteredPlan.days[0]?.poolCount).toBe(0)
 
     const filteredReport = filterReportDto(
       baseSample({
@@ -252,13 +300,16 @@ describe('图标映射优先级', () => {
 })
 
 describe('英语阅读联调样例', () => {
-  it('必打卡英语阅读均未完成时今日计划显示两项且进度 0/2', async () => {
+  it('英语阅读均未完成时今日计划显示两项且进度 0/2', async () => {
     await loginSession()
     setMockReportOverride('2026-12-23', pendingEnglishReading())
+    setMockWeeklyPlanOverride('2026-12-21', englishReadingWeek('2026-12-23', 'pending', 'pending'))
     renderApp('/report')
-    expect(await screen.findByText('英语、阅读')).toBeInTheDocument()
+    expect(await screen.findByText('英语')).toBeInTheDocument()
+    expect(screen.getByText('阅读')).toBeInTheDocument()
     expect(screen.getAllByText('0/2').length).toBeGreaterThan(0)
     expect(screen.getByText('今日计划').parentElement).toHaveTextContent('0/2')
+    expect(screen.queryByText('必打卡')).not.toBeInTheDocument()
   })
 
   it('英语 20 分钟完成后今日计划 1/2 且活动区显示英语 20 分钟', async () => {
@@ -294,6 +345,7 @@ describe('英语阅读联调样例', () => {
         pbEvents: [],
       }),
     )
+    setMockWeeklyPlanOverride('2026-12-21', englishReadingWeek('2026-12-23', 'completed', 'pending'))
     renderApp('/report')
     expect(await screen.findByText('英语 20 分钟')).toBeInTheDocument()
     expect(screen.getByText('今日计划').parentElement).toHaveTextContent('1/2')
@@ -304,6 +356,7 @@ describe('英语阅读联调样例', () => {
   it('阅读 30 分钟完成并突破后今日计划 2/2 且显示新 PB', async () => {
     await loginSession()
     setMockReportOverride('2026-12-23', { ...baseSample(), businessDate: '2026-12-23' })
+    setMockWeeklyPlanOverride('2026-12-21', englishReadingWeek('2026-12-23', 'completed', 'completed'))
     renderApp('/report')
     expect(await screen.findByText('阅读 30 分钟')).toBeInTheDocument()
     expect(screen.getByText('今日计划').parentElement).toHaveTextContent('2/2')
@@ -340,6 +393,7 @@ describe('英语阅读联调样例', () => {
     const view = adaptReport(parseReport(filterReportDto(baseSample({ englishSummary: { sentenceCount: 4 } }))))
     expect(view.english).toBeNull()
     expect(view.math).toBeNull()
+    setMockWeeklyPlanOverride('2026-12-21', englishReadingWeek('2026-12-23', 'completed', 'completed'))
     renderApp('/report')
     expect(await screen.findByText('英语 20 分钟')).toBeInTheDocument()
     expect(screen.queryByText('英文跟读')).not.toBeInTheDocument()
@@ -380,6 +434,7 @@ describe('英语阅读联调样例', () => {
         attentionItems: ['可以问问英语练习卡在哪一段。'],
       },
     )
+    setMockWeeklyPlanOverride('2026-12-21', englishReadingWeek('2026-12-23', 'pending', 'pending'))
     renderApp('/report')
     expect(await screen.findByText('“今天英语作业有点多，还没练完。”')).toBeInTheDocument()
     expect(screen.getByText(/英语 · 已说明原因/)).toBeInTheDocument()
@@ -394,7 +449,7 @@ describe('英语阅读关闭边界', () => {
   it('fetchReport 与 fetchWeeklyPlan 放行英语阅读并拦截旧学科', async () => {
     await loginSession()
     const report = await fetchReport('2026-12-24')
-    expect(report.plan.mustItems).toEqual(['英语', '阅读'])
+    expect(report.plan.items.map((item) => item.name)).toEqual(['钢琴', '颠球', '手工', '英语', '阅读'])
     expect(report.interests.map((item) => item.kind)).toEqual(['english_daily', 'reading'])
     expect(report.english).toBeNull()
     expect(report.math).toBeNull()
@@ -409,7 +464,7 @@ describe('英语阅读关闭边界', () => {
   it('旧详情路由与登录回跳白名单继续拦截', async () => {
     await loginSession()
     renderApp('/report/2026-12-24/english/eng-usually')
-    expect(await screen.findByText('12 月 24 日 · 今天已打卡')).toBeInTheDocument()
+    expect(await screen.findByText('12 月 24 日 · 今天未完成')).toBeInTheDocument()
     expect(screen.queryByText('英文跟读')).not.toBeInTheDocument()
     expect(getMockRequestedPaths().some((path) => path.includes('/math/') || path.includes('/english/'))).toBe(false)
     expect(sanitizeReturnPath('/report/2026-12-24/english/eng-usually')).toBe('/report/2026-12-24')
@@ -422,7 +477,8 @@ describe('英语阅读关闭边界', () => {
     expect(await screen.findByText('本周计划')).toBeInTheDocument()
     expect(screen.getAllByText('英语').length).toBeGreaterThan(0)
     expect(screen.getAllByText('阅读').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('必打卡').length).toBeGreaterThan(0)
+    expect(screen.queryByText('必打卡')).not.toBeInTheDocument()
+    expect(screen.queryByText('选择池')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /保存|编辑本周|安排好啦/ })).not.toBeInTheDocument()
     expect(screen.queryByText('英文跟读')).not.toBeInTheDocument()
     expect(screen.queryByText('数学')).not.toBeInTheDocument()

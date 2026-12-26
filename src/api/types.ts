@@ -276,13 +276,19 @@ export type WeekDay = {
   selected: boolean
 }
 
+export type PlanItemDisplayStatus = 'pending' | 'completed' | 'locked'
+
+export type PlanItemView = {
+  id: string
+  name: string
+  code?: string
+  status: PlanItemDisplayStatus
+  locked: boolean
+}
+
 export type PlanProgress = {
-  mustDone: number
-  mustTotal: number
-  mustItems: string[]
-  choiceDone: number
-  choiceTotal: number
-  choiceLabel: string
+  items: PlanItemView[]
+  detailsAvailable: boolean
   weekDone: number
   weekTotal: number
 }

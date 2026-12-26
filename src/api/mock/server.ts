@@ -32,6 +32,7 @@ type MockState = {
   forceDateRollover: boolean
   reportOverrides: Map<string, unknown>
   weeklyPlanOverrides: Map<string, unknown>
+  weeklyPlanSequences: Map<string, unknown[]>
   weeklyPlanFailures: Set<string>
 }
 
@@ -60,6 +61,7 @@ function createState(): MockState {
     forceDateRollover: false,
     reportOverrides: new Map(),
     weeklyPlanOverrides: new Map(),
+    weeklyPlanSequences: new Map(),
     weeklyPlanFailures: new Set(),
   }
 }
@@ -96,6 +98,11 @@ export function setMockReportOverride(date: string, report: unknown | null): voi
 export function setMockWeeklyPlanOverride(weekStart: string, plan: unknown | null): void {
   if (plan == null) state.weeklyPlanOverrides.delete(weekStart)
   else state.weeklyPlanOverrides.set(weekStart, plan)
+}
+
+export function setMockWeeklyPlanSequence(weekStart: string, plans: unknown[] | null): void {
+  if (plans == null || plans.length === 0) state.weeklyPlanSequences.delete(weekStart)
+  else state.weeklyPlanSequences.set(weekStart, [...plans])
 }
 
 export function setMockWeeklyPlanFailure(weekStart: string, failed = true): void {
@@ -341,7 +348,9 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     if (state.weeklyPlanFailures.has(weekStart)) {
       return fail(500, 'INTERNAL', '本周计划暂时无法加载')
     }
-    const override = state.weeklyPlanOverrides.get(weekStart)
+    const sequence = state.weeklyPlanSequences.get(weekStart)
+    const sequenced = sequence && sequence.length > 0 ? (sequence.length > 1 ? sequence.shift() : sequence[0]) : undefined
+    const override = sequenced ?? state.weeklyPlanOverrides.get(weekStart)
     const plan = override ?? buildMockWeeklyPlan(weekStart)
     if (!plan) {
       return ok({

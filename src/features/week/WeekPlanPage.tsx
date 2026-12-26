@@ -105,9 +105,6 @@ export function WeekPlanPage() {
           {!day.isRestDay && day.items.length === 0 ? <p className={styles.muted}>这一天还没有排期。</p> : null}
           {day.items.map((item) => (
             <div key={item.id} className={styles.item}>
-              <span className={`${styles.tag} ${item.requirementType === 'MANDATORY' ? styles.must : styles.choice}`}>
-                {item.requirementType === 'MANDATORY' ? '必打卡' : '选择池'}
-              </span>
               <span>{item.name}</span>
               <span className={styles.end}>{itemStatus(item)}</span>
             </div>
