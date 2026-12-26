@@ -27,6 +27,23 @@ const CHECK_IN_LABEL: Record<string, string> = {
   unplanned: '还没有安排',
 }
 
+const REASON_TAG_LABELS: Record<string, string> = {
+  late_class: '下课晚了',
+  lots_of_homework: '作业多',
+  tired: '有点累',
+}
+
+const ENGLISH_REASON_TAG = /^[a-z][a-z0-9_]*$/i
+
+export function mapReasonTag(reasonTag: string | null | undefined): string | null {
+  const raw = reasonTag?.trim()
+  if (!raw) return null
+  const mapped = REASON_TAG_LABELS[raw]
+  if (mapped) return mapped
+  if (ENGLISH_REASON_TAG.test(raw)) return null
+  return raw
+}
+
 export function aiNoticeFromReport(report: ReportDto): string | null {
   if (report.ai?.status === 'degraded') {
     if (report.aiService.status === 'login_required') return 'AI 服务需要重新登录'
@@ -313,17 +330,21 @@ export function adaptReport(dto: ReportDto): DailyReport {
     planTotal: checkIn.planTotal ?? (checkIn as { plannedCount?: number }).plannedCount ?? 0,
     syncedAt: dto.generatedAt,
     sourceVersion: dto.sourceVersion,
-    incompleteReasons: (dto.incompleteReasons ?? []).map((reason) => ({
-      id: reason.id,
-      time: formatClock(reason.createdAt),
-      itemName: filterLearningNames(reason.items).join('、') || '说明',
-      statusLabel: reason.completedLater ? '后来完成了' : (reason.reasonTag ?? '已说明原因'),
-      transcriptText: reason.contentDeleted ? '' : (reason.transcript ?? ''),
-      hasVoice: reason.hasVoice && !reason.contentDeleted,
-      durationSec: reason.durationSec,
-      waveform: null,
-      contentDeleted: reason.contentDeleted,
-    })),
+    incompleteReasons: (dto.incompleteReasons ?? []).map((reason) => {
+      const reasonTagLabel = reason.contentDeleted ? null : mapReasonTag(reason.reasonTag)
+      return {
+        id: reason.id,
+        time: formatClock(reason.createdAt),
+        itemName: filterLearningNames(reason.items).join('、') || '说明',
+        statusLabel: reason.completedLater ? '后来完成了' : (reasonTagLabel ?? '已说明原因'),
+        reasonTagLabel,
+        transcriptText: reason.contentDeleted ? '' : (reason.transcript?.trim() ?? ''),
+        hasVoice: reason.hasVoice && !reason.contentDeleted,
+        durationSec: reason.durationSec,
+        waveform: null,
+        contentDeleted: reason.contentDeleted,
+      }
+    }),
     weekDays,
     plan: {
       items: [],

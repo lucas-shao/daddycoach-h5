@@ -262,6 +262,7 @@ export type IncompleteReason = {
   time: string
   itemName: string
   statusLabel: string
+  reasonTagLabel: string | null
   transcriptText: string
   hasVoice: boolean
   durationSec: number | null
