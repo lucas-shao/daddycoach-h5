@@ -118,20 +118,19 @@ export function IconEnglish() {
 export function IconEnglishDaily() {
   return (
     <svg width="23" height="23" viewBox="0 0 64 64" aria-hidden="true" data-icon="english_daily">
-      <rect x="3" y="3" width="58" height="58" rx="16" fill="#EFF6FF" />
-      <rect x="12" y="11" width="30" height="40" rx="5" fill="#fff" stroke="#2563EB" strokeWidth="2.4" />
-      <path d="M18 20h18M18 27h14" stroke="#93C5FD" strokeWidth="2" strokeLinecap="round" />
-      <text x="16.5" y="43" fontSize="13" fontWeight="700" fill="#2563EB" fontFamily="Georgia, serif">
-        ABC
-      </text>
-      <path
-        d="M40 18.5 51.5 44"
-        stroke="#2563EB"
-        strokeWidth="4.2"
-        strokeLinecap="round"
-      />
-      <path d="M38.2 16.2 42.4 14.4 44.6 19.2 40.4 21Z" fill="#FBBF24" stroke="#2563EB" strokeWidth="1.2" />
-      <path d="M50.2 46.2 53.8 48.6 51.6 42.8Z" fill="#2563EB" />
+      <rect x="6" y="6" width="43" height="49" rx="7" fill="#303956" transform="rotate(-10 27.5 30.5)" />
+      <g transform="rotate(6 37 35)">
+        <rect x="15" y="10" width="44" height="49" rx="7" fill="#EFF6FF" />
+        <rect x="15" y="13" width="44" height="46" rx="7" fill="#2563EB" />
+        <path
+          d="M26 49L35.5 25Q37 21.5 38.5 25L48 49M30 41H44"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="6.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
     </svg>
   )
 }
@@ -139,24 +138,27 @@ export function IconEnglishDaily() {
 export function IconReading() {
   return (
     <svg width="23" height="23" viewBox="0 0 64 64" aria-hidden="true" data-icon="reading">
-      <rect x="3" y="3" width="58" height="58" rx="16" fill="#ECFDF5" />
       <path
-        d="M10 18c8-4 16-4 22 1v30c-6-4-14-4-22 0Z"
-        fill="#fff"
-        stroke="#15803D"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
+        fill="#15803D"
+        d="M3 15Q3 11 7 9Q19 3 32 10Q45 3 57 9Q61 11 61 15V49Q61 53 57 52Q45 49 36 54Q32 57 28 54Q19 49 7 52Q3 53 3 49Z"
       />
       <path
-        d="M54 18c-8-4-16-4-22 1v30c6-4 14-4 22 0Z"
-        fill="#fff"
-        stroke="#15803D"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
+        fill="#ECFDF5"
+        d="M6.5 15.5Q6.5 13.5 8.5 12.5Q20 7.5 32 14Q44 7.5 55.5 12.5Q57.5 13.5 57.5 15.5V47Q57.5 49 55.5 48.7Q44 47 32 52.5Q20 47 8.5 48.7Q6.5 49 6.5 47Z"
       />
-      <path d="M32 19v30" stroke="#15803D" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M16 26h10M16 32h9M38 26h10M38 32h8" stroke="#86EFAC" strokeWidth="2" strokeLinecap="round" />
-      <path d="M41 12h8v16l-4-3.2L41 28Z" fill="#15803D" />
+      <path
+        fill="#FAF7F0"
+        d="M9 16Q9 14.3 10.8 13.6Q21 10 30 15.5V49.5Q21 44.5 10.8 46Q9 46.3 9 44.5Z"
+      />
+      <path
+        fill="#FFFFFF"
+        d="M34 15.5Q43 10 53.2 13.6Q55 14.3 55 16V44.5Q55 46.3 53.2 46Q43 44.5 34 49.5Z"
+      />
+      <path fill="#15803D" d="M30.5 11.5H33.5V49.8L32 51.1L30.5 49.8Z" />
+      <path
+        fill="#F59E0B"
+        d="M42 11.2Q45.5 10.6 49 11.4V58.5Q49 59.8 47.9 59L45.5 57L43.1 59Q42 59.8 42 58.5Z"
+      />
     </svg>
   )
 }
