@@ -3,6 +3,7 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { resetMockServer } from '../src/api/mock/server'
 import { resetReportSnapshots } from '../src/api/resources'
+import { resetNoteDrafts } from '../src/features/note/drafts'
 import { session } from '../src/api/session'
 import { queryClient } from '../src/app/queryClient'
 import { audioPlayer } from '../src/audio/AudioPlayer'
@@ -44,6 +45,7 @@ class FakeAudio {
 beforeEach(() => {
   resetMockServer()
   resetReportSnapshots()
+  resetNoteDrafts()
   session.epoch = 0
   session.csrf = null
   session.authenticated = false

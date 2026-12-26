@@ -1,4 +1,4 @@
-import { addCalendarDays, formatClock, formatDateLabel, mondayOfWeek, weekdayLabel } from './dates'
+import { addCalendarDays, formatClock, formatDateLabel, mondayOfWeek, pickNoteSavedAt, weekdayLabel } from './dates'
 import { filterLearningCopy, filterLearningNames, isLearningActivity, isLearningEnabled } from '../app/featureFlags'
 import { visibleWeeklyPlanItems } from './learningFilter'
 import type {
@@ -224,6 +224,10 @@ export function sameOriginMediaUrl(ticket: Pick<PlaybackTicket, 'url' | 'audioUr
   return raw
 }
 
+export function hasDadNoteText(content: string | null | undefined): boolean {
+  return Boolean(content?.trim())
+}
+
 export function adaptNote(note: DadNoteDto | null, targetDate: string): DadNote {
   if (!note) {
     return {
@@ -237,13 +241,14 @@ export function adaptNote(note: DadNoteDto | null, targetDate: string): DadNote 
       transcript: null,
       published: false,
       editable: true,
+      savedAt: null,
     }
   }
   const transcript = note.transcript?.trim() ? note.transcript.trim() : null
   return {
     id: note.id,
     targetDate: note.targetDate,
-    version: note.version,
+    version: typeof note.version === 'number' ? note.version : 0,
     contentType: note.contentType,
     content: note.content,
     audioKey: note.audioMediaId,
@@ -251,6 +256,7 @@ export function adaptNote(note: DadNoteDto | null, targetDate: string): DadNote 
     transcript,
     published: true,
     editable: note.editable,
+    savedAt: pickNoteSavedAt(note),
   }
 }
 

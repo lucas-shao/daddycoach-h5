@@ -97,8 +97,9 @@ export function parseDadNotePayload(value: unknown): DadNotePayload {
   const record = asRecord(value, '留言')
   const serverBusinessDate = asString(record.serverBusinessDate, '业务日期')
   if (!isIsoDate(serverBusinessDate)) throw new ApiError(500, '业务日期无效')
+  const note = record.note && typeof record.note === 'object' ? (record.note as DadNoteDto) : null
   return {
-    note: record.note ? (record.note as DadNoteDto) : null,
+    note,
     serverBusinessDate,
   }
 }

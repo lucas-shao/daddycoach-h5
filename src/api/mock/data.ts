@@ -419,8 +419,10 @@ export function toNoteDto(input: {
   content: string | null
   audioKey: string | null
   durationSec: number | null
+  savedAt?: string | null
 }): DadNoteDto {
   const contentType = input.content && input.audioKey ? 'TEXT_VOICE' : input.audioKey ? 'VOICE' : 'TEXT'
+  const savedAt = input.savedAt ?? '2026-12-23T21:29:00+08:00'
   return {
     id: `note-${input.targetDate}`,
     targetDate: input.targetDate,
@@ -435,7 +437,11 @@ export function toNoteDto(input: {
     readAt: null,
     playedAt: null,
     version: input.version,
-    editable: true,
+    editable: input.targetDate <= MOCK_TOMORROW,
+    savedAt,
+    publishedAt: savedAt,
+    updatedAt: savedAt,
+    createdAt: savedAt,
   }
 }
 

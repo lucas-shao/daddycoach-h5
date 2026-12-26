@@ -1,0 +1,51 @@
+.card {
+  background: #fff7ed;
+  border: 1px solid #f3dfc6;
+  border-radius: 18px;
+  padding: 14px 16px 16px;
+  margin-top: var(--card-gap);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.head img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.head b {
+  color: var(--dad);
+  font-size: 16px;
+}
+
+.head time {
+  color: var(--muted);
+  font-size: var(--caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.edit {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #f0d3b0;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--dad-ink);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.body {
+  margin-top: 10px;
+  color: var(--ink);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

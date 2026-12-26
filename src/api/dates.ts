@@ -72,3 +72,41 @@ export function weekdayFullLabel(date: string): string {
   const utc = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1))
   return labels[utc.getUTCDay()] ?? ''
 }
+
+export function weekdayShortLabel(date: string): string {
+  const day = weekdayLabel(date)
+  return day ? `周${day}` : ''
+}
+
+export function formatNoteSavedAt(iso: string | null | undefined): string | null {
+  if (!iso?.trim()) return null
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Shanghai',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date)
+  const month = parts.find((part) => part.type === 'month')?.value ?? ''
+  const day = parts.find((part) => part.type === 'day')?.value ?? ''
+  const hours = parts.find((part) => part.type === 'hour')?.value ?? ''
+  const minutes = parts.find((part) => part.type === 'minute')?.value ?? ''
+  if (!month || !day || !hours || !minutes) return null
+  return `${Number(month)}月${Number(day)}日 ${hours}:${minutes}`
+}
+
+export function pickNoteSavedAt(note: {
+  savedAt?: string | null
+  publishedAt?: string | null
+  updatedAt?: string | null
+  createdAt?: string | null
+} | null): string | null {
+  if (!note) return null
+  for (const value of [note.savedAt, note.publishedAt, note.updatedAt, note.createdAt]) {
+    if (typeof value === 'string' && value.trim()) return value
+  }
+  return null
+}

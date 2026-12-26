@@ -175,6 +175,10 @@ export type DadNoteDto = {
   playedAt: string | null
   version: number
   editable: boolean
+  savedAt?: string | null
+  publishedAt?: string | null
+  updatedAt?: string | null
+  createdAt?: string | null
 }
 
 export type DadNotePayload = {
@@ -365,6 +369,7 @@ export type DadNote = {
   transcript: string | null
   published: boolean
   editable: boolean
+  savedAt: string | null
 }
 
 export type AudioUploadResult = {

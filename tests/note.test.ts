@@ -23,6 +23,7 @@ describe('120 字校验与留言发布', () => {
       {
         version: 0,
         content: trimNoteText('  今天也辛苦了  '),
+        keepAudio: true,
         transcribe: false,
       },
       'req-note-1',
