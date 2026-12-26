@@ -115,6 +115,54 @@ export function IconEnglish() {
   )
 }
 
+export function IconEnglishDaily() {
+  return (
+    <svg width="23" height="23" viewBox="0 0 64 64" aria-hidden="true" data-icon="english_daily">
+      <rect x="6" y="6" width="43" height="49" rx="7" fill="#303956" transform="rotate(-10 27.5 30.5)" />
+      <g transform="rotate(6 37 35)">
+        <rect x="15" y="10" width="44" height="49" rx="7" fill="#EFF6FF" />
+        <rect x="15" y="13" width="44" height="46" rx="7" fill="#2563EB" />
+        <path
+          d="M26 49L35.5 25Q37 21.5 38.5 25L48 49M30 41H44"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="6.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+    </svg>
+  )
+}
+
+export function IconReading() {
+  return (
+    <svg width="23" height="23" viewBox="0 0 64 64" aria-hidden="true" data-icon="reading">
+      <path
+        fill="#15803D"
+        d="M3 15Q3 11 7 9Q19 3 32 10Q45 3 57 9Q61 11 61 15V49Q61 53 57 52Q45 49 36 54Q32 57 28 54Q19 49 7 52Q3 53 3 49Z"
+      />
+      <path
+        fill="#ECFDF5"
+        d="M6.5 15.5Q6.5 13.5 8.5 12.5Q20 7.5 32 14Q44 7.5 55.5 12.5Q57.5 13.5 57.5 15.5V47Q57.5 49 55.5 48.7Q44 47 32 52.5Q20 47 8.5 48.7Q6.5 49 6.5 47Z"
+      />
+      <path
+        fill="#FAF7F0"
+        d="M9 16Q9 14.3 10.8 13.6Q21 10 30 15.5V49.5Q21 44.5 10.8 46Q9 46.3 9 44.5Z"
+      />
+      <path
+        fill="#FFFFFF"
+        d="M34 15.5Q43 10 53.2 13.6Q55 14.3 55 16V44.5Q55 46.3 53.2 46Q43 44.5 34 49.5Z"
+      />
+      <path fill="#15803D" d="M30.5 11.5H33.5V49.8L32 51.1L30.5 49.8Z" />
+      <path
+        fill="#F59E0B"
+        d="M42 11.2Q45.5 10.6 49 11.4V58.5Q49 59.8 47.9 59L45.5 57L43.1 59Q42 59.8 42 58.5Z"
+      />
+    </svg>
+  )
+}
+
 export function IconBulb() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">

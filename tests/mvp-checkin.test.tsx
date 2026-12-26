@@ -52,7 +52,7 @@ describe('MVP 关闭态日报兼容', () => {
     expect(screen.getByText('她想告诉你')).toBeInTheDocument()
     expect(screen.getByText('兴趣与运动')).toBeInTheDocument()
     expect(screen.getByText('本周计划')).toBeInTheDocument()
-    expect(screen.queryByText(/数学|英文|英语|跟读|错题|今日挑战|单词|做题/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/数学|英文|跟读|错题|今日挑战|单词|做题/)).not.toBeInTheDocument()
   })
 
   it('缺字段样例可渲染', async () => {
@@ -152,7 +152,7 @@ describe('MVP 关闭态设置与周计划', () => {
     expect(
       await screen.findByText('爸爸留言语音从目标日起保留 30 天。女儿未完成说明语音从首次确认起保留 30 天，修改不延长。'),
     ).toBeInTheDocument()
-    expect(screen.queryByText(/数学|英文|英语|跟读|错题|今日挑战|单词|做题/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/数学|英文|跟读|错题|今日挑战|单词|做题/)).not.toBeInTheDocument()
   })
 
   it('周计划只展示兴趣运动和自定义项', async () => {
@@ -164,6 +164,9 @@ describe('MVP 关闭态设置与周计划', () => {
     expect(screen.getAllByText('跳绳').length).toBeGreaterThan(0)
     expect(screen.getByText('颠球')).toBeInTheDocument()
     expect(screen.getByText('手工')).toBeInTheDocument()
-    expect(screen.queryByText(/数学|英文|英语|跟读|错题|今日挑战|单词|做题/)).not.toBeInTheDocument()
+    expect(screen.getAllByText('英语').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('阅读').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/数学|英文|跟读|错题|今日挑战|单词|做题/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /保存|编辑/ })).not.toBeInTheDocument()
   })
 })

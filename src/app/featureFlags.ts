@@ -1,14 +1,31 @@
 const LEARNING_CODES = new Set(['math', 'english'])
-const LEARNING_NAMES = new Set(['数学', '英文', '英语'])
-export const LEARNING_COPY_RE = /数学|英文|英语|跟读|错题|今日挑战|单词|做题/
+const LEARNING_NAMES = new Set(['数学', '英文'])
+export const LEARNING_COPY_RE = /数学|英文|跟读|错题|今日挑战|单词|做题/
+
+export type LearningIdentity = {
+  code?: string | null
+  name?: string | null
+  category?: string | null
+  metricType?: string | null
+  metric_type?: string | null
+}
 
 export function isLearningEnabled(): boolean {
   return import.meta.env.VITE_FEATURE_LEARNING === 'true'
 }
 
-export function isLearningActivity(item: { code?: string | null; name?: string | null }): boolean {
-  const code = item.code?.trim().toLowerCase()
+function normalized(value: string | null | undefined): string {
+  return value?.trim().toLowerCase() ?? ''
+}
+
+export function isLearningActivity(item: LearningIdentity): boolean {
+  const code = normalized(item.code)
   if (code && LEARNING_CODES.has(code)) return true
+  const category = normalized(item.category)
+  if (category === 'learning') return true
+  const metric = normalized(item.metricType ?? item.metric_type)
+  if (metric === 'learning') return true
+  if (code) return false
   const name = item.name?.trim() ?? ''
   return LEARNING_NAMES.has(name)
 }

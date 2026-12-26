@@ -75,9 +75,17 @@ export type WeeklyPlanSummary = {
   days: Array<{ date?: IsoDate; businessDate?: IsoDate; status?: string }>
 }
 
+export type ActivityKind = 'piano' | 'jump_rope' | 'english_daily' | 'reading' | 'other'
+
 export type ActivitySummaryItem = {
   id?: string
-  kind?: 'piano' | 'jump_rope' | 'other'
+  kind?: ActivityKind | 'custom'
+  code?: string | null
+  iconKey?: string | null
+  icon_key?: string | null
+  category?: string | null
+  metricType?: string | null
+  metric_type?: string | null
   name: string
   result?: string
   time?: string
@@ -281,7 +289,7 @@ export type PlanProgress = {
 
 export type InterestItem = {
   id: string
-  kind: 'piano' | 'jump_rope' | 'other'
+  kind: ActivityKind
   name: string
   result: string
   time: string
@@ -363,6 +371,10 @@ export type WeeklyPlanItem = {
   activityTypeId: string
   code: string
   name: string
+  category?: string | null
+  metricType?: string | null
+  metric_type?: string | null
+  iconKey?: string | null
   requirementType: 'MANDATORY' | 'OPTIONAL_POOL'
   displayOrder: number
   status: 'candidate' | 'pending' | 'completed' | 'removed'
