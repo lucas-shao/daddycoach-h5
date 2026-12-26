@@ -14,6 +14,7 @@ import {
 } from './data'
 import type { DadNoteDto, DeviceItem, EnglishReportDetail, JobDto } from '../types'
 import { isLearningEnabled } from '../../app/featureFlags'
+import { countGraphemes } from '../../features/note/graphemes'
 
 type MockState = {
   authenticated: boolean
@@ -88,6 +89,10 @@ export function setMockDateRollover(enabled: boolean): void {
 
 export function seedMockNote(note: DadNoteDto): void {
   state.notes.set(note.targetDate, note)
+}
+
+export function getMockNote(date: string): DadNoteDto | null {
+  return state.notes.get(date) ?? null
 }
 
 export function setMockReportOverride(date: string, report: unknown | null): void {
@@ -167,7 +172,22 @@ function requireAuth(): Response | null {
 }
 
 function isWritableNoteDate(date: string): boolean {
-  return date === MOCK_BUSINESS_DATE || date === MOCK_TOMORROW
+  return date <= MOCK_BUSINESS_DATE || date === MOCK_TOMORROW || Boolean(buildMockReport(date))
+}
+
+function shanghaiNowIso(): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date())
+  const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? '00'
+  return `${pick('year')}-${pick('month')}-${pick('day')}T${pick('hour')}:${pick('minute')}:${pick('second')}+08:00`
 }
 
 function rejectIfNoteDateClosed(date: string): Response | null {
@@ -375,7 +395,7 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     const report = override ?? buildMockReport(date)
     if (!report) return fail(404, 'NOT_FOUND', '这一天还没有日报')
     const tomorrowNote = state.notes.get(MOCK_TOMORROW) ?? null
-    const dadNote = state.notes.get(date) ?? state.notes.get(MOCK_BUSINESS_DATE) ?? null
+    const dadNote = state.notes.get(date) ?? null
     return ok({ ...(report as Record<string, unknown>), dadNote, tomorrowNote })
   }
 
@@ -467,15 +487,18 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
       })
     }
     const content = typeof body.content === 'string' ? body.content.trim() : null
-    const audioKey = typeof body.audioKey === 'string' ? body.audioKey : null
+    const incomingAudio = typeof body.audioKey === 'string' ? body.audioKey : null
+    const keepAudio = body.keepAudio === true
+    const audioKey = incomingAudio ?? (keepAudio ? (current?.audioMediaId ?? null) : null)
     if (!content && !audioKey) return fail(422, 'NOTE_EMPTY', '请填写文字或录一段语音')
-    if (content && [...content].length > 120) return fail(422, 'NOTE_TOO_LONG', '留言最多 120 字')
+    if (content && countGraphemes(content) > 120) return fail(422, 'NOTE_TOO_LONG', '留言最多 120 字')
     const saved = toNoteDto({
       targetDate: date,
       version: currentVersion + 1,
       content,
       audioKey,
-      durationSec: audioKey ? (state.audio.get(audioKey)?.durationSec ?? 1) : null,
+      durationSec: audioKey ? (state.audio.get(audioKey)?.durationSec ?? current?.durationSec ?? 1) : null,
+      savedAt: shanghaiNowIso(),
     })
     state.notes.set(date, saved)
     return await rememberWrite(input, init, method, path, ok({ note: saved, serverBusinessDate: MOCK_BUSINESS_DATE }))

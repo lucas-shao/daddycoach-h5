@@ -5,6 +5,10 @@
   padding-bottom: calc(var(--footer-h, 88px) + 8px);
 }
 
+.pageCommented {
+  padding-bottom: 24px;
+}
+
 .header {
   display: flex;
   align-items: center;
@@ -26,17 +30,88 @@
   font-size: var(--caption);
 }
 
-.settings {
-  width: var(--hit);
-  height: var(--hit);
-  display: inline-flex;
+.main {
+  padding: 0 var(--gutter) 16px;
+}
+
+.historyNotice {
+  margin: 8px 4px 0;
+  color: var(--muted);
+  font-size: var(--caption);
+}
+
+.dateSummary {
+  margin-top: 10px;
+  text-align: center;
+}
+
+.dateRow {
+  display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dateRow button,
+.retry,
+.reply,
+.voiceBtn,
+.days button,
+.detailHead,
+.sessionLink,
+.weekLink {
+  min-width: var(--hit);
+  min-height: var(--hit);
+  border: 0;
+  background: transparent;
   color: inherit;
 }
 
-.main {
-  padding: 0 var(--gutter) 16px;
+.dateRow button {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.dateRow button:disabled {
+  opacity: 0.35;
+}
+
+.dateMain {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dateMain b {
+  font-size: 26px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.dateMain span {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.dateMain em {
+  font-style: normal;
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.checked {
+  color: var(--choice) !important;
+}
+
+.summaryLine {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: var(--caption);
 }
 
 .card {
@@ -61,37 +136,12 @@
   line-height: 1.6;
 }
 
-.summary {
-  background: var(--summary-bg);
-  border-color: var(--summary-line);
-  color: var(--summary-ink);
-}
-
-.summary h2 {
-  justify-content: space-between;
-}
-
-.dateNav {
-  display: flex;
-  gap: 8px;
-}
-
-.dateNav button,
-.retry,
-.reply,
-.voiceBtn,
-.days button,
-.detailHead,
-.sessionLink {
-  min-width: var(--hit);
-  min-height: var(--hit);
-  border: 0;
-  background: transparent;
-  color: inherit;
-}
-
-.dateNav button:disabled {
-  opacity: 0.35;
+.planStatus {
+  max-width: 62%;
+  justify-content: flex-end;
+  text-align: right;
+  color: var(--choice);
+  font-weight: 700;
 }
 
 .sessionLink {
@@ -101,19 +151,6 @@
   justify-content: space-between;
   padding: 0;
   text-align: left;
-}
-
-.stats {
-  margin-top: 10px;
-  display: flex;
-  justify-content: space-between;
-  text-align: center;
-}
-
-.stats b {
-  display: block;
-  font-size: var(--stat);
-  font-variant-numeric: tabular-nums;
 }
 
 .voice {
@@ -202,32 +239,50 @@
   font-weight: 700;
 }
 
+.weekStrip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.weekStrip > b {
+  flex: 0 0 auto;
+  font-size: 15px;
+}
+
 .days {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
+  flex: 1;
   text-align: center;
-  font-size: var(--caption);
+  font-size: 12px;
   color: var(--days-ink);
-  margin: 8px -6px;
-  line-height: 1.6;
+  line-height: 1.35;
 }
 
 .days button {
   padding: 4px 0;
   min-width: 0;
+  min-height: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
-.days b {
-  font-size: 15px;
+.days strong {
+  font-size: 14px;
 }
 
 .today {
   color: white !important;
   background: var(--must) !important;
-  border-radius: var(--day-radius);
+  border-radius: 999px;
+}
+
+.weekLink {
+  min-width: 28px;
+  color: var(--muted);
 }
 
 .row {
@@ -307,4 +362,29 @@
 .status {
   padding: 24px 4px;
   color: var(--muted);
+}
+
+.footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent, var(--page) 28%);
+  z-index: 20;
+}
+
+.cta {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--cta-bg);
+  color: white;
+  font-size: var(--input);
+  font-weight: 700;
 }

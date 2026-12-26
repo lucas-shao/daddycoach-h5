@@ -1,14 +1,16 @@
 import { useState, type ReactNode } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchReport } from '../../api/resources'
-import { addCalendarDays, formatSyncLabel, isIsoDate } from '../../api/dates'
+import { fetchDadNote, fetchReport } from '../../api/resources'
+import { addCalendarDays, formatDateLabel, formatSyncLabel, isIsoDate, weekdayShortLabel } from '../../api/dates'
 import { session } from '../../api/session'
 import { resolveDadAvatar } from '../../api/validate'
+import { hasDadNoteText } from '../../api/adapt'
 import { useSession } from '../../app/useSession'
 import { ApiError } from '../../api/errors'
 import { isLearningEnabled } from '../../app/featureFlags'
 import { NoteEditor } from '../note/NoteEditor'
+import { DadNoteCard } from '../note/DadNoteCard'
 import { VoiceBar } from './VoiceBar'
 import {
   IconBulb,
@@ -16,7 +18,6 @@ import {
   IconChevronRight,
   IconEnglish,
   IconEnglishDaily,
-  IconGear,
   IconJumpRope,
   IconMail,
   IconMath,
@@ -36,9 +37,9 @@ export function ReportPage() {
   const rawDate = params.date
   const invalidDate = Boolean(rawDate && !isIsoDate(rawDate))
   const date = rawDate && isIsoDate(rawDate) ? rawDate : businessDate
-  const [editorOpen, setEditorOpen] = useState(false)
+  const [composer, setComposer] = useState<{ date: string; mode: 'create' | 'edit' } | null>(null)
   const [openPanel, setOpenPanel] = useState<{ date: string; kind: 'math' | 'english' } | null>(null)
-  const historical = Boolean(date && businessDate && date !== businessDate)
+  const historical = Boolean(date && businessDate && date < businessDate)
   const learningEnabled = isLearningEnabled()
   const mathOpen = learningEnabled && openPanel?.date === date && openPanel.kind === 'math'
   const englishOpen = learningEnabled && openPanel?.date === date && openPanel.kind === 'english'
@@ -48,12 +49,15 @@ export function ReportPage() {
     queryFn: ({ signal }) => fetchReport(date!, signal),
     enabled: Boolean(date) && !invalidDate,
   })
-
-  const todayDate = current.businessDate
-  const targetDate = current.tomorrow
+  const noteQuery = useQuery({
+    queryKey: ['dad-note', session.epoch, date],
+    queryFn: ({ signal }) => fetchDadNote(date!, signal),
+    enabled: Boolean(date) && !invalidDate,
+  })
 
   function go(next: string) {
     if (!businessDate) return
+    setComposer(null)
     if (next === businessDate) navigate('/report')
     else navigate(`/report/${next}`)
   }
@@ -103,122 +107,90 @@ export function ReportPage() {
   }
 
   const nextDisabled = Boolean(businessDate && date >= businessDate)
-  const noteTarget = report.tomorrow || targetDate
+  const avatar = resolveDadAvatar(current.family)
+  const note = noteQuery.data?.targetDate === date ? noteQuery.data : null
+  const commented = hasDadNoteText(note?.content)
+  const composerOpen = composer?.date === date
+  const composerMode = composer?.mode ?? (commented ? 'edit' : 'create')
 
-  const checkInCard = (
-    <section className={`${styles.card} ${styles.summary}`}>
-      <h2>
-        {report.dateLabel} · {report.checkInLabel}
-        <span className={styles.dateNav}>
-          <button type="button" aria-label="前一天" onClick={() => go(addCalendarDays(date, -1))}>
-            <IconChevronLeft />
-          </button>
-          <button
-            type="button"
-            aria-label="后一天"
-            disabled={nextDisabled}
-            onClick={() => go(addCalendarDays(date, 1))}
-          >
-            <IconChevronRight />
-          </button>
-        </span>
-      </h2>
-      <div className={styles.stats}>
-        <div>
-          完成时间
-          <b>{report.completedAt ?? '—'}</b>
+  const dateSummary = (
+    <section className={styles.dateSummary}>
+      <div className={styles.dateRow}>
+        <button type="button" aria-label="前一天" onClick={() => go(addCalendarDays(date, -1))}>
+          <IconChevronLeft />
+        </button>
+        <div className={styles.dateMain}>
+          <b>{report.dateLabel}</b>
+          <span>{weekdayShortLabel(date)}</span>
+          <em className={report.checkInStatus === 'checked_in' ? styles.checked : undefined}>
+            {report.checkInStatus === 'checked_in' ? '✓ ' : ''}
+            {report.checkInLabel}
+          </em>
         </div>
-        <div>
-          连续打卡
-          <b>{report.streakDays} 天</b>
-        </div>
-        <div>
-          今日计划
-          <b>
-            {report.planDone}/{report.planTotal}
-          </b>
-        </div>
+        <button
+          type="button"
+          aria-label="后一天"
+          disabled={nextDisabled}
+          onClick={() => go(addCalendarDays(date, 1))}
+        >
+          <IconChevronRight />
+        </button>
       </div>
-      {learningEnabled ? null : <PlanItems report={report} />}
+      <p className={styles.summaryLine}>{summaryLine(report)}</p>
     </section>
   )
 
   const reasonCards =
-    report.incompleteReasons.length === 0 ? (
-      <section className={`${styles.card} ${styles.voice}`}>
-        <h2 className={styles.orange}>
-          <IconMic /> 她想告诉你
-        </h2>
-        <p className={styles.muted}>今天没有新的说明。</p>
-      </section>
-    ) : (
-      report.incompleteReasons.map((reason) => (
-        <section key={reason.id} className={`${styles.card} ${styles.voice}`}>
-          <h2 className={styles.orange}>
-            <IconMic /> 她想告诉你 <span className={`${styles.tag} ${styles.mint}`}>{reason.statusLabel}</span>
-          </h2>
-          <p className={styles.mutedSmall}>
-            {reason.time} · {reason.itemName} · 已说明原因
-          </p>
-          {reason.contentDeleted ? (
-            <p className={styles.muted}>说明内容已到期或删除。</p>
-          ) : (
-            <>
-              {reason.reasonTagLabel &&
-              reason.statusLabel !== reason.reasonTagLabel &&
-              reason.reasonTagLabel !== '已说明原因' ? (
-                <p className={styles.muted}>{reason.reasonTagLabel}</p>
+    report.incompleteReasons.length === 0
+      ? null
+      : report.incompleteReasons.map((reason) => (
+          <section key={reason.id} className={`${styles.card} ${styles.voice}`}>
+            <h2 className={styles.orange}>
+              <IconMic /> 她想告诉你 <span className={`${styles.tag} ${styles.mint}`}>{reason.statusLabel}</span>
+            </h2>
+            <p className={styles.mutedSmall}>
+              {reason.time} · {reason.itemName} · 已说明原因
+            </p>
+            {reason.contentDeleted ? (
+              <p className={styles.muted}>说明内容已到期或删除。</p>
+            ) : (
+              <>
+                {reason.reasonTagLabel &&
+                reason.statusLabel !== reason.reasonTagLabel &&
+                reason.reasonTagLabel !== '已说明原因' ? (
+                  <p className={styles.muted}>{reason.reasonTagLabel}</p>
+                ) : null}
+                {reason.transcriptText ? (
+                  <p className={styles.quote}>“{reason.transcriptText}”</p>
+                ) : null}
+              </>
+            )}
+            <div className={styles.voiceRow}>
+              {reason.hasVoice ? (
+                <VoiceBar resourceId={reason.id} durationSec={reason.durationSec ?? 0} waveform={reason.waveform} />
               ) : null}
-              {reason.transcriptText ? (
-                <p className={styles.quote}>“{reason.transcriptText}”</p>
-              ) : null}
-            </>
-          )}
-          <div className={styles.voiceRow}>
-            {reason.hasVoice ? (
-              <VoiceBar resourceId={reason.id} durationSec={reason.durationSec ?? 0} waveform={reason.waveform} />
-            ) : null}
-            <button className={styles.reply} type="button" onClick={() => setEditorOpen(true)}>
-              <IconMail /> 回应她
-            </button>
-          </div>
-        </section>
-      ))
-    )
+              <button
+                className={styles.reply}
+                type="button"
+                onClick={() => setComposer({ date, mode: commented ? 'edit' : 'create' })}
+              >
+                <IconMail /> 回应她
+              </button>
+            </div>
+          </section>
+        ))
 
-  const weekPlanCard = (
-    <section className={styles.card}>
-      <button className={styles.detailHead} type="button" onClick={() => navigate(`/report/${date}/week`)}>
-        <h2>本周计划</h2>
-        <small className={styles.end}>
-          截至今天 {report.plan.weekDone}/{report.plan.weekTotal} 项 <IconChevronRight />
-        </small>
-      </button>
-      <div className={styles.days}>
-        {report.weekDays.map((day) => (
-          <button
-            key={day.date}
-            type="button"
-            className={day.selected ? styles.today : undefined}
-            onClick={() => go(day.date)}
-          >
-            {day.weekdayLabel}
-            <b>{day.dayOfMonth}</b>
-          </button>
-        ))}
-      </div>
-      {learningEnabled ? <PlanItems report={report} /> : null}
-    </section>
-  )
-
-  const interestsCard = (
+  const recordsCard = (
     <section className={styles.card}>
       <h2>
-        兴趣与运动
+        今日记录
         {report.interests.some((item) => item.newPb) ? (
-          <span className={`${styles.tag} ${styles.warm} ${styles.end}`}>
+          <span className={`${styles.tag} ${styles.warm}`}>
             <IconTrophy /> 新 PB
           </span>
+        ) : null}
+        {planStatusLabel(report) ? (
+          <small className={`${styles.end} ${styles.planStatus}`}>{planStatusLabel(report)}</small>
         ) : null}
       </h2>
       {report.interests.length === 0 ? (
@@ -237,6 +209,33 @@ export function ReportPage() {
           </p>
         ))
       )}
+    </section>
+  )
+
+  const weekPlanCard = (
+    <section className={`${styles.card} ${styles.weekStrip}`}>
+      <b>本周计划</b>
+      <div className={styles.days}>
+        {report.weekDays.map((day) => (
+          <button
+            key={day.date}
+            type="button"
+            className={day.selected ? styles.today : undefined}
+            onClick={() => go(day.date)}
+          >
+            {day.weekdayLabel}
+            <strong>{day.dayOfMonth}</strong>
+          </button>
+        ))}
+      </div>
+      <button
+        className={styles.weekLink}
+        type="button"
+        aria-label="查看本周计划"
+        onClick={() => navigate(`/report/${date}/week`)}
+      >
+        <IconChevronRight />
+      </button>
     </section>
   )
 
@@ -358,64 +357,57 @@ export function ReportPage() {
           ))}
         </ul>
       </section>
-    ) : (
-      <section className={styles.card}>
-        <h2 className={styles.orange}>
-          <IconBulb /> 今日关注
-        </h2>
-        <p className={styles.muted}>今天暂无额外关注建议。</p>
-      </section>
-    )
+    ) : null
 
   return (
-    <div className={styles.page}>
-      <Shell avatar={resolveDadAvatar(current.family)} syncedAt={report.syncedAt}>
-        {historical ? (
-          <section className={styles.card}>
-            <p className={styles.muted}>正在查看历史日报，这一天的内容只读。留言可以发给今天或明天的她。</p>
-          </section>
-        ) : null}
+    <div className={`${styles.page} ${commented ? styles.pageCommented : ''}`}>
+      <Shell avatar={avatar} syncedAt={report.syncedAt}>
+        {historical ? <p className={styles.historyNotice}>· 历史日报 · 可直接给这天留言</p> : null}
         {report.aiNotice ? (
           <section className={styles.card}>
             <p className={styles.muted}>{report.aiNotice}</p>
           </section>
         ) : null}
-        {checkInCard}
+        {dateSummary}
+        {recordsCard}
         {reasonCards}
-        {learningEnabled ? (
-          <>
-            {weekPlanCard}
-            {interestsCard}
-            {learningCards}
-            {englishCards}
-          </>
-        ) : (
-          <>
-            {interestsCard}
-            {weekPlanCard}
-          </>
-        )}
+        {learningCards}
+        {englishCards}
+        {commented && note ? (
+          <DadNoteCard note={note} avatar={avatar} onEdit={() => setComposer({ date, mode: 'edit' })} />
+        ) : null}
+        {weekPlanCard}
         {focusCard}
       </Shell>
-      {noteTarget && todayDate ? (
-        <NoteEditor
-          todayDate={todayDate}
-          tomorrowDate={noteTarget}
-          expanded={editorOpen}
-          onExpandedChange={setEditorOpen}
-          whisperEnabled={current.capabilities.dadNoteTranscriptionAvailable}
-        />
+      {!commented ? (
+        <div className={styles.footer}>
+          <button
+            className={styles.cta}
+            type="button"
+            onClick={() => setComposer({ date, mode: 'create' })}
+          >
+            <IconMail /> 给 {formatDateLabel(date)}留句话
+          </button>
+        </div>
       ) : null}
+      <NoteEditor
+        key={date}
+        reportDate={date}
+        open={composerOpen}
+        mode={composerMode}
+        onClose={() => setComposer(null)}
+        onSaved={() => setComposer(null)}
+      />
     </div>
   )
 }
 
-function InterestIcon({ kind }: { kind: InterestItem['kind'] }) {
-  if (kind === 'piano') return <IconPiano />
-  if (kind === 'jump_rope') return <IconJumpRope />
-  if (kind === 'english_daily') return <IconEnglishDaily />
-  if (kind === 'reading') return <IconReading />
-  return null
+function summaryLine(report: DailyReport): string {
+  const parts: string[] = []
+  if (report.completedAt) parts.push(`${report.completedAt} 完成`)
+  parts.push(`连续打卡 ${report.streakDays} 天`)
+  parts.push(`计划 ${report.planDone}/${report.planTotal}`)
+  return parts.join(' · ')
 }
 
 function planItemStatusLabel(item: PlanItemView): string {
@@ -424,26 +416,20 @@ function planItemStatusLabel(item: PlanItemView): string {
   return '待完成'
 }
 
-function PlanItems({ report }: { report: DailyReport }) {
-  if (!report.plan.detailsAvailable) {
-    return <p className={styles.muted}>计划明细暂不可用</p>
-  }
-  if (report.plan.items.length === 0) {
-    return null
-  }
-  return (
-    <>
-      <p className={styles.muted}>
-        已完成 {report.planDone}/{report.planTotal} 项
-      </p>
-      {report.plan.items.map((item) => (
-        <p key={item.id} className={styles.row}>
-          {item.name}
-          <b className={styles.end}>{planItemStatusLabel(item)}</b>
-        </p>
-      ))}
-    </>
-  )
+function planStatusLabel(report: DailyReport): string | null {
+  if (!report.plan.detailsAvailable) return '计划明细暂不可用'
+  if (report.plan.items.length === 0) return null
+  const allDone = report.plan.items.every((item) => item.status === 'completed')
+  const body = report.plan.items.map((item) => `${item.name} · ${planItemStatusLabel(item)}`).join(' · ')
+  return `${allDone ? '✓ ' : ''}计划 ${body}`
+}
+
+function InterestIcon({ kind }: { kind: InterestItem['kind'] }) {
+  if (kind === 'piano') return <IconPiano />
+  if (kind === 'jump_rope') return <IconJumpRope />
+  if (kind === 'english_daily') return <IconEnglishDaily />
+  if (kind === 'reading') return <IconReading />
+  return null
 }
 
 function Shell({
@@ -461,9 +447,6 @@ function Shell({
         <img src={avatar} alt="" width={36} height={36} />
         <b>daddycoach.me</b>
         <small>{syncedAt ? formatSyncLabel(syncedAt) : ''}</small>
-        <Link to="/settings" className={styles.settings} aria-label="设置">
-          <IconGear />
-        </Link>
       </header>
       <main className={styles.main}>{children}</main>
     </>

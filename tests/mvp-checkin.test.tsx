@@ -48,9 +48,9 @@ describe('MVP 关闭态日报兼容', () => {
     await loginSession()
     setMockReportOverride('2026-12-23', closedReport())
     renderApp('/report')
-    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+    expect(await screen.findByText('12 月 23 日')).toBeInTheDocument()
     expect(screen.getByText('她想告诉你')).toBeInTheDocument()
-    expect(screen.getByText('兴趣与运动')).toBeInTheDocument()
+    expect(screen.getByText('今日记录')).toBeInTheDocument()
     expect(screen.getByText('本周计划')).toBeInTheDocument()
     expect(screen.queryByText(/数学|英文|跟读|错题|今日挑战|单词|做题/)).not.toBeInTheDocument()
   })
@@ -63,7 +63,7 @@ describe('MVP 关闭态日报兼容', () => {
     delete missing.challengeSummary
     setMockReportOverride('2026-12-23', missing)
     renderApp('/report')
-    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+    expect(await screen.findByText('12 月 23 日')).toBeInTheDocument()
     expect(screen.queryByText('数学与今日挑战')).not.toBeInTheDocument()
   })
 
@@ -96,7 +96,7 @@ describe('MVP 关闭态日报兼容', () => {
     expect(view.math).toBeNull()
     expect(view.english).toBeNull()
     renderApp('/report')
-    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+    expect(await screen.findByText('12 月 23 日')).toBeInTheDocument()
     expect(screen.queryByText('usually')).not.toBeInTheDocument()
     expect(screen.queryByText(/数学|英文|跟读|今日挑战/)).not.toBeInTheDocument()
   })
@@ -113,8 +113,10 @@ describe('MVP 关闭态日报兼容', () => {
       }),
     )
     renderApp('/report/2026-12-20')
-    expect(await screen.findByText('12 月 20 日 · 今天休息')).toBeInTheDocument()
-    expect(screen.getByText('今日计划').parentElement).toHaveTextContent('0/0')
+    expect(await screen.findByText('12 月 20 日')).toBeInTheDocument()
+    expect(screen.getByText('爸爸留的话')).toBeInTheDocument()
+    expect(screen.getByText('休息日也想你')).toBeInTheDocument()
+    expect(screen.getByText(/计划 \d+\/\d+/)).toHaveTextContent('0/0')
     expect(screen.queryByText('今天没有必打卡安排。')).not.toBeInTheDocument()
     expect(screen.queryByText('计划明细暂不可用')).not.toBeInTheDocument()
     expect(screen.queryByText('必打卡')).not.toBeInTheDocument()
@@ -126,7 +128,7 @@ describe('MVP 关闭态路由守卫', () => {
   it('已登录直访旧数学详情回到同日日报且不请求旧接口', async () => {
     await loginSession()
     renderApp('/report/2026-12-23/math/session-1')
-    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+    expect(await screen.findByText('12 月 23 日')).toBeInTheDocument()
     expect(screen.queryByText('数学辅导')).not.toBeInTheDocument()
     expect(getMockRequestedPaths().some((path) => path.includes('/math/') || path.includes('/english/'))).toBe(false)
   })
@@ -137,14 +139,14 @@ describe('MVP 关闭态路由守卫', () => {
     const input = await screen.findByLabelText('家庭口令')
     await user.type(input, 'family-demo')
     await user.click(screen.getByRole('button', { name: '进入日报' }))
-    expect(await screen.findByText('12 月 22 日 · 今天未完成')).toBeInTheDocument()
+    expect(await screen.findByText('12 月 22 日')).toBeInTheDocument()
     expect(screen.queryByText('英文跟读')).not.toBeInTheDocument()
   })
 
   it('无效日期的旧详情链接回默认日报', async () => {
     await loginSession()
     renderApp('/report/2026-13-40/math/session-1')
-    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+    expect(await screen.findByText('12 月 23 日')).toBeInTheDocument()
   })
 })
 

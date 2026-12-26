@@ -43,7 +43,7 @@ function ropeDayReport(overrides: Partial<ReportDto> = {}): ReportDto {
 }
 
 function interestSection() {
-  return screen.getByText('兴趣与运动').closest('section') as HTMLElement
+  return screen.getByText('今日记录').closest('section') as HTMLElement
 }
 
 describe('日报兴趣记录按自身突破标记展示', () => {
@@ -94,7 +94,7 @@ describe('日报兴趣记录按自身突破标记展示', () => {
     await loginSession()
     setMockReportOverride('2026-12-23', ropeDayReport({ businessDate: '2026-12-23' }))
     renderApp('/report')
-    expect(await screen.findByText('兴趣与运动')).toBeInTheDocument()
+    expect(await screen.findByText('今日记录')).toBeInTheDocument()
     const section = interestSection()
     expect(within(section).getByText('跳绳 86 个')).toBeInTheDocument()
     expect(within(section).getByText('跳绳 120 个')).toBeInTheDocument()
@@ -128,7 +128,7 @@ describe('日报兴趣记录按自身突破标记展示', () => {
       }),
     )
     renderApp('/report')
-    expect(await screen.findByText('兴趣与运动')).toBeInTheDocument()
+    expect(await screen.findByText('今日记录')).toBeInTheDocument()
     const section = interestSection()
     const rope86 = within(section).getByText('跳绳 86 个').closest('p') as HTMLElement
     const rope120 = within(section).getByText('跳绳 120 个').closest('p') as HTMLElement

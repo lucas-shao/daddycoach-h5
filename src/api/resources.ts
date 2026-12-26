@@ -198,17 +198,22 @@ export async function putDadNote(
     version: number
     content?: string
     audioKey?: string
-    transcribe: boolean
+    transcribe?: boolean
+    keepAudio?: boolean
   },
   idempotencyKey: string,
   signal?: AbortSignal,
 ): Promise<DadNote> {
   const body: Record<string, unknown> = {
     version: payload.version,
-    transcribe: payload.transcribe,
+    transcribe: payload.transcribe ?? false,
   }
   if (payload.content) body.content = payload.content
-  if (payload.audioKey) body.audioKey = payload.audioKey
+  if (payload.keepAudio) {
+    body.keepAudio = true
+  } else if (payload.audioKey) {
+    body.audioKey = payload.audioKey
+  }
   const data = await apiJson<unknown>(endpoints.dadNote(date), {
     method: 'PUT',
     idempotencyKey,

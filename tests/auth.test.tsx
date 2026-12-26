@@ -30,7 +30,7 @@ describe('家庭口令登录与 401 过期', () => {
     await user.clear(input)
     await user.type(input, 'family-demo')
     await user.click(screen.getByRole('button', { name: '进入日报' }))
-    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+    expect(await screen.findByText('12 月 23 日')).toBeInTheDocument()
   })
 
   it('并发 401 只提升一次会话代次并清掉缓存', async () => {
