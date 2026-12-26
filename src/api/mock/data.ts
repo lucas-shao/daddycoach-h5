@@ -206,6 +206,68 @@ function buildCheckinMockReport(date: string): ReportDto | null {
     }
   }
 
+  if (date === '2026-12-24') {
+    return {
+      ...base,
+      businessDate: date,
+      generatedAt: '2026-12-24T20:18:00+08:00',
+      checkInSummary: {
+        status: 'checked_in',
+        completedAt: '19:40',
+        streakDays: 6,
+        planDone: 2,
+        planTotal: 2,
+      },
+      weeklyPlanSummary: {
+        weekDone: 6,
+        weekTotal: 10,
+        mustDone: 2,
+        mustTotal: 2,
+        mustItems: ['英语', '阅读'],
+        choiceDone: 0,
+        choiceTotal: 0,
+        choiceLabel: '',
+        days: weekDays(date),
+      },
+      activitySummary: [
+        {
+          id: 'english-daily',
+          kind: 'english_daily',
+          code: 'english_daily',
+          iconKey: 'english_daily',
+          category: 'interest',
+          metricType: 'minutes',
+          name: '英语',
+          value: 20,
+          unit: '分钟',
+          isBreakthrough: false,
+          completedAt: '2026-12-24T18:20:00+08:00',
+        },
+        {
+          id: 'reading',
+          kind: 'reading',
+          code: 'reading',
+          iconKey: 'reading',
+          category: 'interest',
+          metricType: 'minutes',
+          name: '阅读',
+          value: 30,
+          unit: '分钟',
+          isBreakthrough: true,
+          delta: 10,
+          completedAt: '2026-12-24T19:05:00+08:00',
+        },
+      ],
+      pbEvents: [{ id: 'pb-reading', activityId: 'reading', name: '阅读', previousValue: 20, newValue: 30, delta: 10, label: '比上次多 10 分钟' }],
+      optionalAssignmentSummary: null,
+      incompleteReasons: [],
+      challengeSummary: null,
+      mathSummary: null,
+      englishSummary: null,
+      attentionItems: ['今天英语练习了20分钟，阅读了30分钟。'],
+    }
+  }
+
   if (date === '2026-12-25') {
     return {
       ...base,
@@ -403,11 +465,28 @@ function planItem(
     activityTypeId: `type-${code}`,
     code,
     name,
+    category: code === 'math' || code === 'english' ? 'learning' : 'interest',
+    metricType: code === 'math' || code === 'english' ? 'learning' : code === 'rope' || code === 'juggling' ? 'count' : 'minutes',
+    iconKey: code,
     requirementType,
     displayOrder,
     status,
     locked,
   }
+}
+
+function withEnglishReading(
+  dayItems: ReturnType<typeof planItem>[],
+  dateKey: string,
+  status: 'pending' | 'completed',
+  locked: boolean,
+) {
+  const nextOrder = dayItems.reduce((max, item) => Math.max(max, item.displayOrder), 0)
+  return [
+    ...dayItems,
+    planItem(`p-${dateKey}-english-daily`, '英语', 'english_daily', 'MANDATORY', status, locked, nextOrder + 1),
+    planItem(`p-${dateKey}-reading`, '阅读', 'reading', 'MANDATORY', status, locked, nextOrder + 2),
+  ]
 }
 
 export function buildMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
@@ -481,8 +560,13 @@ function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         businessDate: '2026-12-21',
         editable: false,
         isRestDay: false,
-        items: [planItem('p-21-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1)],
-        mandatoryCount: 1,
+        items: withEnglishReading(
+          [planItem('p-21-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1)],
+          '21',
+          'completed',
+          true,
+        ),
+        mandatoryCount: 3,
         poolCount: 0,
         expectedDrawCount: 0,
       },
@@ -490,11 +574,16 @@ function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         businessDate: '2026-12-22',
         editable: false,
         isRestDay: false,
-        items: [
-          planItem('p-22-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
-          planItem('p-22-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 2),
-        ],
-        mandatoryCount: 1,
+        items: withEnglishReading(
+          [
+            planItem('p-22-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
+            planItem('p-22-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 2),
+          ],
+          '22',
+          'pending',
+          true,
+        ),
+        mandatoryCount: 3,
         poolCount: 1,
         expectedDrawCount: 1,
       },
@@ -502,12 +591,17 @@ function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         businessDate: '2026-12-23',
         editable: false,
         isRestDay: false,
-        items: [
-          planItem('p-23-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
-          planItem('p-23-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 2),
-          planItem('p-23-rope', '跳绳', 'rope', 'OPTIONAL_POOL', 'completed', true, 3),
-        ],
-        mandatoryCount: 1,
+        items: withEnglishReading(
+          [
+            planItem('p-23-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
+            planItem('p-23-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 2),
+            planItem('p-23-rope', '跳绳', 'rope', 'OPTIONAL_POOL', 'completed', true, 3),
+          ],
+          '23',
+          'completed',
+          true,
+        ),
+        mandatoryCount: 3,
         poolCount: 2,
         expectedDrawCount: 1,
       },
@@ -515,12 +609,17 @@ function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         businessDate: '2026-12-24',
         editable: true,
         isRestDay: false,
-        items: [
-          planItem('p-24-piano', '钢琴', 'piano', 'MANDATORY', 'pending', false, 1),
-          planItem('p-24-juggle', '颠球', 'juggling', 'OPTIONAL_POOL', 'pending', false, 2),
-          planItem('p-24-custom', '手工', 'custom-craft', 'OPTIONAL_POOL', 'pending', false, 3),
-        ],
-        mandatoryCount: 1,
+        items: withEnglishReading(
+          [
+            planItem('p-24-piano', '钢琴', 'piano', 'MANDATORY', 'pending', false, 1),
+            planItem('p-24-juggle', '颠球', 'juggling', 'OPTIONAL_POOL', 'pending', false, 2),
+            planItem('p-24-custom', '手工', 'custom-craft', 'OPTIONAL_POOL', 'pending', false, 3),
+          ],
+          '24',
+          'completed',
+          false,
+        ),
+        mandatoryCount: 3,
         poolCount: 2,
         expectedDrawCount: 1,
       },
@@ -528,8 +627,13 @@ function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         businessDate: '2026-12-25',
         editable: true,
         isRestDay: false,
-        items: [planItem('p-25-rope', '跳绳', 'rope', 'MANDATORY', 'pending', false, 1)],
-        mandatoryCount: 1,
+        items: withEnglishReading(
+          [planItem('p-25-rope', '跳绳', 'rope', 'MANDATORY', 'pending', false, 1)],
+          '25',
+          'pending',
+          false,
+        ),
+        mandatoryCount: 3,
         poolCount: 0,
         expectedDrawCount: 0,
       },

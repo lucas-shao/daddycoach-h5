@@ -17,16 +17,18 @@ import {
   IconChevronRight,
   IconDice,
   IconEnglish,
+  IconEnglishDaily,
   IconGear,
   IconJumpRope,
   IconMail,
   IconMath,
   IconMic,
   IconPiano,
+  IconReading,
   IconTrophy,
 } from './icons'
 import styles from './ReportPage.module.css'
-import type { DailyReport } from '../../api/types'
+import type { DailyReport, InterestItem } from '../../api/types'
 
 export function ReportPage() {
   const params = useParams()
@@ -217,7 +219,7 @@ export function ReportPage() {
       ) : (
         report.interests.map((item) => (
           <p key={item.id} className={styles.row}>
-            {item.kind === 'piano' ? <IconPiano /> : item.kind === 'jump_rope' ? <IconJumpRope /> : null}
+            <InterestIcon kind={item.kind} />
             {item.name} {item.result}
             {item.newPb ? (
               <span className={`${styles.tag} ${styles.warm}`}>{item.deltaLabel ?? '新 PB'}</span>
@@ -399,6 +401,14 @@ export function ReportPage() {
       ) : null}
     </div>
   )
+}
+
+function InterestIcon({ kind }: { kind: InterestItem['kind'] }) {
+  if (kind === 'piano') return <IconPiano />
+  if (kind === 'jump_rope') return <IconJumpRope />
+  if (kind === 'english_daily') return <IconEnglishDaily />
+  if (kind === 'reading') return <IconReading />
+  return null
 }
 
 function PlanItems({ report }: { report: DailyReport }) {

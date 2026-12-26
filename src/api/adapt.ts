@@ -63,10 +63,50 @@ function displayClock(value: string | null | undefined): string | null {
   return clock || value
 }
 
-function activityKind(item: ReportDto['activitySummary'][number]): DailyReport['interests'][number]['kind'] {
-  if (item.kind === 'piano' || item.kind === 'jump_rope' || item.kind === 'other') return item.kind
-  if (item.name.includes('钢琴')) return 'piano'
-  if (item.name.includes('跳绳')) return 'jump_rope'
+const KIND_BY_IDENTITY: Record<string, DailyReport['interests'][number]['kind']> = {
+  piano: 'piano',
+  rope: 'jump_rope',
+  jump_rope: 'jump_rope',
+  english_daily: 'english_daily',
+  reading: 'reading',
+}
+
+function identityToken(value: string | null | undefined): string {
+  return value?.trim().toLowerCase() ?? ''
+}
+
+function isCustomIdentity(item: ReportDto['activitySummary'][number]): boolean {
+  const code = identityToken(item.code)
+  const kind = identityToken(item.kind)
+  return code === 'custom' || code.startsWith('custom-') || kind === 'custom'
+}
+
+export function resolveActivityKind(
+  item: ReportDto['activitySummary'][number],
+): DailyReport['interests'][number]['kind'] {
+  if (isCustomIdentity(item)) return 'other'
+
+  const code = identityToken(item.code)
+  if (code && KIND_BY_IDENTITY[code]) return KIND_BY_IDENTITY[code]
+
+  const iconKey = identityToken(item.iconKey ?? item.icon_key)
+  if (iconKey && KIND_BY_IDENTITY[iconKey]) return KIND_BY_IDENTITY[iconKey]
+
+  if (
+    item.kind === 'piano' ||
+    item.kind === 'jump_rope' ||
+    item.kind === 'english_daily' ||
+    item.kind === 'reading' ||
+    item.kind === 'other'
+  ) {
+    return item.kind
+  }
+
+  const name = item.name.trim()
+  if (name === '英语') return 'english_daily'
+  if (name === '阅读') return 'reading'
+  if (name.includes('钢琴')) return 'piano'
+  if (name.includes('跳绳')) return 'jump_rope'
   return 'other'
 }
 
@@ -297,7 +337,7 @@ export function adaptReport(dto: ReportDto): DailyReport {
       const breakthrough = interestBreakthrough(item, id, pbEvents, usedPbEvents)
       return {
         id,
-        kind: activityKind(item),
+        kind: resolveActivityKind(item),
         name: item.name,
         result: activityResult(item),
         time: displayClock(item.time ?? item.completedAt) ?? '',

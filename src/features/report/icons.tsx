@@ -115,6 +115,52 @@ export function IconEnglish() {
   )
 }
 
+export function IconEnglishDaily() {
+  return (
+    <svg width="23" height="23" viewBox="0 0 64 64" aria-hidden="true" data-icon="english_daily">
+      <rect x="3" y="3" width="58" height="58" rx="16" fill="#EFF6FF" />
+      <rect x="12" y="11" width="30" height="40" rx="5" fill="#fff" stroke="#2563EB" strokeWidth="2.4" />
+      <path d="M18 20h18M18 27h14" stroke="#93C5FD" strokeWidth="2" strokeLinecap="round" />
+      <text x="16.5" y="43" fontSize="13" fontWeight="700" fill="#2563EB" fontFamily="Georgia, serif">
+        ABC
+      </text>
+      <path
+        d="M40 18.5 51.5 44"
+        stroke="#2563EB"
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+      <path d="M38.2 16.2 42.4 14.4 44.6 19.2 40.4 21Z" fill="#FBBF24" stroke="#2563EB" strokeWidth="1.2" />
+      <path d="M50.2 46.2 53.8 48.6 51.6 42.8Z" fill="#2563EB" />
+    </svg>
+  )
+}
+
+export function IconReading() {
+  return (
+    <svg width="23" height="23" viewBox="0 0 64 64" aria-hidden="true" data-icon="reading">
+      <rect x="3" y="3" width="58" height="58" rx="16" fill="#ECFDF5" />
+      <path
+        d="M10 18c8-4 16-4 22 1v30c-6-4-14-4-22 0Z"
+        fill="#fff"
+        stroke="#15803D"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M54 18c-8-4-16-4-22 1v30c6-4 14-4 22 0Z"
+        fill="#fff"
+        stroke="#15803D"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M32 19v30" stroke="#15803D" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M16 26h10M16 32h9M38 26h10M38 32h8" stroke="#86EFAC" strokeWidth="2" strokeLinecap="round" />
+      <path d="M41 12h8v16l-4-3.2L41 28Z" fill="#15803D" />
+    </svg>
+  )
+}
+
 export function IconBulb() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
