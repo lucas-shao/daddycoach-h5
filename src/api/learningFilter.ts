@@ -1,20 +1,41 @@
 import { filterLearningNames, isLearningActivity, isLearningEnabled } from '../app/featureFlags'
 import type { ReportDto, WeeklyPlan, WeeklyPlanDay, WeeklyPlanItem } from './types'
 
+export function isVisiblePlanItem(item: WeeklyPlanItem): boolean {
+  if (item.status === 'removed') return false
+  if (!isLearningEnabled() && isLearningActivity(item)) return false
+  return true
+}
+
+export function visibleWeeklyPlanItems(items: WeeklyPlanItem[] | undefined): WeeklyPlanItem[] {
+  const seen = new Set<string>()
+  const visible: WeeklyPlanItem[] = []
+  for (const item of items ?? []) {
+    if (!isVisiblePlanItem(item) || seen.has(item.id)) continue
+    seen.add(item.id)
+    visible.push(item)
+  }
+  visible.sort((left, right) => {
+    if (left.displayOrder !== right.displayOrder) return left.displayOrder - right.displayOrder
+    return left.id.localeCompare(right.id)
+  })
+  return visible
+}
+
 function recountDay(day: WeeklyPlanDay, items: WeeklyPlanItem[]): WeeklyPlanDay {
   return {
     ...day,
     items,
-    mandatoryCount: items.filter((item) => item.requirementType === 'MANDATORY').length,
-    poolCount: items.filter((item) => item.requirementType === 'OPTIONAL_POOL').length,
+    mandatoryCount: items.length,
+    poolCount: 0,
+    expectedDrawCount: 0,
   }
 }
 
 export function filterWeeklyPlan(plan: WeeklyPlan): WeeklyPlan {
-  if (isLearningEnabled()) return plan
   return {
     ...plan,
-    days: plan.days.map((day) => recountDay(day, day.items.filter((item) => !isLearningActivity(item)))),
+    days: plan.days.map((day) => recountDay(day, visibleWeeklyPlanItems(day.items))),
   }
 }
 

@@ -72,7 +72,8 @@ describe('真实后端契约适配', () => {
     expect(view.planTotal).toBe(4)
     expect(view.plan.weekDone).toBe(2)
     expect(view.plan.weekTotal).toBe(4)
-    expect(view.plan.choiceLabel).toBe('跳绳')
+    expect(view.plan.items).toEqual([])
+    expect(view.plan.detailsAvailable).toBe(false)
     expect(view.weekDays[0]?.date).toBe('2026-12-21')
     expect(view.interests[0]?.result).toBe('25 分钟')
     expect(view.interests[0]?.kind).toBe('piano')
@@ -91,7 +92,7 @@ describe('真实后端契约适配', () => {
     expect(view.math?.sessions[0]?.id).toBe('math-1')
   })
 
-  it('用周计划补齐今日必打卡项目', () => {
+  it('用周计划补齐今日全部可见计划项', () => {
     const view = adaptReport(parseReport(realReport))
     const plan: WeeklyPlan = {
       weekStart: '2026-12-21',
@@ -125,17 +126,29 @@ describe('真实后端契约适配', () => {
               status: 'pending',
               locked: false,
             },
+            {
+              id: 'i3',
+              activityTypeId: 't3',
+              code: 'rope',
+              name: '跳绳',
+              requirementType: 'OPTIONAL_POOL',
+              displayOrder: 3,
+              status: 'candidate',
+              locked: false,
+            },
           ],
           mandatoryCount: 2,
-          poolCount: 0,
-          expectedDrawCount: 0,
+          poolCount: 1,
+          expectedDrawCount: 1,
         },
       ],
     }
-    const merged = mergeWeeklyPlanIntoReport(view, plan, realReport)
-    expect(merged.plan.mustItems).toEqual(['钢琴'])
-    expect(merged.plan.mustDone).toBe(1)
-    expect(merged.plan.mustTotal).toBe(1)
+    const merged = mergeWeeklyPlanIntoReport(view, plan)
+    expect(merged.plan.items.map((item) => item.name)).toEqual(['钢琴', '跳绳'])
+    expect(merged.plan.items.map((item) => item.status)).toEqual(['completed', 'pending'])
+    expect(merged.planDone).toBe(1)
+    expect(merged.planTotal).toBe(2)
+    expect(merged.plan.detailsAvailable).toBe(true)
   })
 
   it('数学详情接受 sessionId，英文详情把 attempts 归到 target', () => {

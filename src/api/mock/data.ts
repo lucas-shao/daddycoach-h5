@@ -62,14 +62,8 @@ function buildCheckinMockReport(date: string): ReportDto | null {
         planTotal: 0,
       },
       weeklyPlanSummary: {
-        weekDone: 6,
-        weekTotal: 9,
-        mustDone: 0,
-        mustTotal: 0,
-        mustItems: [],
-        choiceDone: 0,
-        choiceTotal: 0,
-        choiceLabel: '',
+        weekDone: 0,
+        weekTotal: 0,
         days: weekDays(date),
       },
       activitySummary: [],
@@ -91,12 +85,12 @@ function buildCheckinMockReport(date: string): ReportDto | null {
         status: 'checked_in',
         completedAt: '19:46',
         streakDays: 5,
-        planDone: 2,
-        planTotal: 2,
+        planDone: 5,
+        planTotal: 5,
       },
       weeklyPlanSummary: {
-        weekDone: 4,
-        weekTotal: 8,
+        weekDone: 9,
+        weekTotal: 18,
         mustDone: 1,
         mustTotal: 1,
         mustItems: ['钢琴'],
@@ -149,11 +143,11 @@ function buildCheckinMockReport(date: string): ReportDto | null {
         completedAt: null,
         streakDays: 4,
         planDone: 1,
-        planTotal: 2,
+        planTotal: 4,
       },
       weeklyPlanSummary: {
-        weekDone: 3,
-        weekTotal: 8,
+        weekDone: 4,
+        weekTotal: 18,
         mustDone: 1,
         mustTotal: 1,
         mustItems: ['钢琴'],
@@ -181,12 +175,12 @@ function buildCheckinMockReport(date: string): ReportDto | null {
         status: 'checked_in',
         completedAt: '19:12',
         streakDays: 3,
-        planDone: 2,
-        planTotal: 2,
+        planDone: 3,
+        planTotal: 3,
       },
       weeklyPlanSummary: {
-        weekDone: 1,
-        weekTotal: 8,
+        weekDone: 3,
+        weekTotal: 18,
         mustDone: 1,
         mustTotal: 1,
         mustItems: ['钢琴'],
@@ -212,15 +206,15 @@ function buildCheckinMockReport(date: string): ReportDto | null {
       businessDate: date,
       generatedAt: '2026-12-24T20:18:00+08:00',
       checkInSummary: {
-        status: 'checked_in',
-        completedAt: '19:40',
-        streakDays: 6,
+        status: 'incomplete',
+        completedAt: null,
+        streakDays: 5,
         planDone: 2,
-        planTotal: 2,
+        planTotal: 5,
       },
       weeklyPlanSummary: {
-        weekDone: 6,
-        weekTotal: 10,
+        weekDone: 11,
+        weekTotal: 18,
         mustDone: 2,
         mustTotal: 2,
         mustItems: ['英语', '阅读'],
@@ -281,14 +275,8 @@ function buildCheckinMockReport(date: string): ReportDto | null {
         planTotal: 1,
       },
       weeklyPlanSummary: {
-        weekDone: 1,
-        weekTotal: 1,
-        mustDone: 1,
-        mustTotal: 1,
-        mustItems: ['跳绳'],
-        choiceDone: 0,
-        choiceTotal: 0,
-        choiceLabel: '',
+        weekDone: 12,
+        weekTotal: 18,
         days: weekDays(date),
       },
       activitySummary: [
@@ -316,7 +304,7 @@ function buildCheckinMockReport(date: string): ReportDto | null {
           achievedAt: '2026-12-25T22:34:00+08:00',
         },
       ],
-      optionalAssignmentSummary: { assigned: ['跳绳'], swapped: false, completed: 1 },
+      optionalAssignmentSummary: { assigned: [], swapped: false, completed: 0 },
       incompleteReasons: [],
       challengeSummary: null,
       mathSummary: null,
@@ -332,11 +320,11 @@ function attachLearningMock(report: ReportDto): ReportDto {
   if (report.businessDate === '2026-12-23') {
     return {
       ...report,
-      checkInSummary: { ...report.checkInSummary, planDone: 3, planTotal: 3 },
+      checkInSummary: { ...report.checkInSummary, planDone: 6, planTotal: 6 },
       weeklyPlanSummary: {
         ...report.weeklyPlanSummary,
-        weekDone: 8,
-        weekTotal: 9,
+        weekDone: 12,
+        weekTotal: 21,
         mustDone: 2,
         mustTotal: 2,
         mustItems: ['钢琴', '英文'],
@@ -371,11 +359,11 @@ function attachLearningMock(report: ReportDto): ReportDto {
   if (report.businessDate === '2026-12-22') {
     return {
       ...report,
-      checkInSummary: { ...report.checkInSummary, planDone: 2, planTotal: 3 },
+      checkInSummary: { ...report.checkInSummary, planDone: 2, planTotal: 5 },
       weeklyPlanSummary: {
         ...report.weeklyPlanSummary,
-        weekDone: 7,
-        weekTotal: 9,
+        weekDone: 6,
+        weekTotal: 21,
         mustDone: 2,
         mustTotal: 2,
         mustItems: ['钢琴', '英文'],
@@ -409,7 +397,7 @@ function attachLearningMock(report: ReportDto): ReportDto {
       weeklyPlanSummary: {
         ...report.weeklyPlanSummary,
         weekDone: 4,
-        weekTotal: 9,
+        weekTotal: 21,
         mustDone: 2,
         mustTotal: 2,
         mustItems: ['钢琴', '英文'],
@@ -456,7 +444,7 @@ function planItem(
   name: string,
   code: string,
   requirementType: 'MANDATORY' | 'OPTIONAL_POOL',
-  status: 'pending' | 'completed',
+  status: 'pending' | 'completed' | 'candidate' | 'removed',
   locked: boolean,
   displayOrder: number,
 ) {
@@ -490,9 +478,41 @@ function withEnglishReading(
 }
 
 export function buildMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
-  const plan = buildCheckinMockWeeklyPlan(weekStart)
+  const plan = buildCheckinMockWeeklyPlan(weekStart) ?? buildPreviousMockWeeklyPlan(weekStart)
   if (!plan) return null
   return isLearningEnabled() ? attachLearningMockPlan(plan) : plan
+}
+
+function emptyPlanDay(businessDate: string, isRestDay: boolean): WeeklyPlan['days'][number] {
+  return {
+    businessDate,
+    editable: false,
+    isRestDay,
+    items: [],
+    mandatoryCount: 0,
+    poolCount: 0,
+    expectedDrawCount: 0,
+  }
+}
+
+function buildPreviousMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
+  if (weekStart !== '2026-12-14') return null
+  return {
+    weekStart,
+    weekEnd: '2026-12-20',
+    status: 'archived',
+    version: 1,
+    editable: false,
+    days: [
+      emptyPlanDay('2026-12-14', false),
+      emptyPlanDay('2026-12-15', false),
+      emptyPlanDay('2026-12-16', false),
+      emptyPlanDay('2026-12-17', false),
+      emptyPlanDay('2026-12-18', false),
+      emptyPlanDay('2026-12-19', false),
+      emptyPlanDay('2026-12-20', true),
+    ],
+  }
 }
 
 function attachLearningMockPlan(plan: WeeklyPlan): WeeklyPlan {
@@ -539,7 +559,11 @@ function attachLearningMockPlan(plan: WeeklyPlan): WeeklyPlan {
       if (day.businessDate === '2026-12-25') {
         return {
           ...day,
-          items: [planItem('p-25-english', '英文', 'english', 'MANDATORY', 'pending', false, 1)],
+          items: [
+            ...day.items,
+            planItem('p-25-english', '英文', 'english', 'MANDATORY', 'pending', false, 2),
+          ],
+          mandatoryCount: 2,
         }
       }
       return day
@@ -577,7 +601,7 @@ function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         items: withEnglishReading(
           [
             planItem('p-22-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
-            planItem('p-22-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 2),
+            planItem('p-22-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'candidate', true, 2),
           ],
           '22',
           'pending',
@@ -594,7 +618,7 @@ function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         items: withEnglishReading(
           [
             planItem('p-23-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
-            planItem('p-23-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'pending', true, 2),
+            planItem('p-23-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'completed', true, 2),
             planItem('p-23-rope', '跳绳', 'rope', 'OPTIONAL_POOL', 'completed', true, 3),
           ],
           '23',
@@ -612,7 +636,7 @@ function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         items: withEnglishReading(
           [
             planItem('p-24-piano', '钢琴', 'piano', 'MANDATORY', 'pending', false, 1),
-            planItem('p-24-juggle', '颠球', 'juggling', 'OPTIONAL_POOL', 'pending', false, 2),
+            planItem('p-24-juggle', '颠球', 'juggling', 'OPTIONAL_POOL', 'candidate', false, 2),
             planItem('p-24-custom', '手工', 'custom-craft', 'OPTIONAL_POOL', 'pending', false, 3),
           ],
           '24',
@@ -627,13 +651,8 @@ function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         businessDate: '2026-12-25',
         editable: true,
         isRestDay: false,
-        items: withEnglishReading(
-          [planItem('p-25-rope', '跳绳', 'rope', 'MANDATORY', 'pending', false, 1)],
-          '25',
-          'pending',
-          false,
-        ),
-        mandatoryCount: 3,
+        items: [planItem('p-25-rope', '跳绳', 'rope', 'OPTIONAL_POOL', 'completed', true, 1)],
+        mandatoryCount: 1,
         poolCount: 0,
         expectedDrawCount: 0,
       },

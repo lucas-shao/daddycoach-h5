@@ -12,10 +12,8 @@ import { NoteEditor } from '../note/NoteEditor'
 import { VoiceBar } from './VoiceBar'
 import {
   IconBulb,
-  IconCalendar,
   IconChevronLeft,
   IconChevronRight,
-  IconDice,
   IconEnglish,
   IconEnglishDaily,
   IconGear,
@@ -28,7 +26,7 @@ import {
   IconTrophy,
 } from './icons'
 import styles from './ReportPage.module.css'
-import type { DailyReport, InterestItem } from '../../api/types'
+import type { DailyReport, InterestItem, PlanItemView } from '../../api/types'
 
 export function ReportPage() {
   const params = useParams()
@@ -411,35 +409,30 @@ function InterestIcon({ kind }: { kind: InterestItem['kind'] }) {
   return null
 }
 
+function planItemStatusLabel(item: PlanItemView): string {
+  if (item.status === 'completed') return '已完成'
+  if (item.status === 'locked' || item.locked) return '已锁定'
+  return '待完成'
+}
+
 function PlanItems({ report }: { report: DailyReport }) {
-  const missingPlanDetails =
-    report.planTotal > 0 && report.plan.mustTotal === 0 && report.plan.choiceTotal === 0
+  if (!report.plan.detailsAvailable) {
+    return <p className={styles.muted}>计划明细暂不可用</p>
+  }
+  if (report.plan.items.length === 0) {
+    return null
+  }
   return (
     <>
-      {report.plan.mustTotal > 0 ? (
-        <p className={styles.row}>
-          <b className={styles.blue}>
-            <IconCalendar /> 必打卡
-          </b>
-          {report.plan.mustItems.join('、')}
-          <b className={styles.end}>
-            {report.plan.mustDone}/{report.plan.mustTotal}
-          </b>
+      <p className={styles.muted}>
+        已完成 {report.planDone}/{report.planTotal} 项
+      </p>
+      {report.plan.items.map((item) => (
+        <p key={item.id} className={styles.row}>
+          {item.name}
+          <b className={styles.end}>{planItemStatusLabel(item)}</b>
         </p>
-      ) : missingPlanDetails ? null : (
-        <p className={styles.muted}>今天没有必打卡安排。</p>
-      )}
-      {report.plan.choiceTotal > 0 ? (
-        <p className={styles.row}>
-          <b className={styles.green}>
-            <IconDice /> 今日选择
-          </b>
-          {report.plan.choiceLabel}
-          <b className={styles.end}>
-            {report.plan.choiceDone}/{report.plan.choiceTotal}
-          </b>
-        </p>
-      ) : null}
+      ))}
     </>
   )
 }
