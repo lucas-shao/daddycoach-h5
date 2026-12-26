@@ -206,6 +206,63 @@ function buildCheckinMockReport(date: string): ReportDto | null {
     }
   }
 
+  if (date === '2026-12-25') {
+    return {
+      ...base,
+      businessDate: date,
+      generatedAt: '2026-12-25T10:14:00+08:00',
+      checkInSummary: {
+        status: 'checked_in',
+        completedAt: '09:56',
+        streakDays: 1,
+        planDone: 1,
+        planTotal: 1,
+      },
+      weeklyPlanSummary: {
+        weekDone: 1,
+        weekTotal: 1,
+        mustDone: 1,
+        mustTotal: 1,
+        mustItems: ['跳绳'],
+        choiceDone: 0,
+        choiceTotal: 0,
+        choiceLabel: '',
+        days: weekDays(date),
+      },
+      activitySummary: [
+        {
+          name: '跳绳',
+          value: 86,
+          unit: '个',
+          isBreakthrough: false,
+          completedAt: '2026-12-25T08:42:00+08:00',
+        },
+        {
+          name: '跳绳',
+          value: 120,
+          unit: '个',
+          isBreakthrough: false,
+          completedAt: '2026-12-25T22:34:00+08:00',
+        },
+      ],
+      pbEvents: [
+        {
+          name: '跳绳',
+          previousValue: 86,
+          newValue: 120,
+          delta: 34,
+          achievedAt: '2026-12-25T22:34:00+08:00',
+        },
+      ],
+      optionalAssignmentSummary: { assigned: ['跳绳'], swapped: false, completed: 1 },
+      incompleteReasons: [],
+      challengeSummary: null,
+      mathSummary: null,
+      englishSummary: null,
+      attentionItems: [],
+    }
+  }
+
   return null
 }
 
