@@ -91,6 +91,7 @@ export type ActivitySummaryItem = {
 export type PbEvent = {
   id?: string
   activityId?: string
+  recordId?: string
   label?: string
   name?: string
   previousValue?: number

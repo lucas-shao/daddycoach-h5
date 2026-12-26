@@ -97,6 +97,58 @@ function pbLabel(event: ReportDto['pbEvents'][number]): string | null {
   return event.name?.trim() || null
 }
 
+function activityNumericValue(item: ReportDto['activitySummary'][number]): number | null {
+  if (typeof item.value === 'number' && Number.isFinite(item.value)) return item.value
+  if (typeof item.value === 'string' && item.value.trim() !== '') {
+    const parsed = Number(item.value)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
+function takeRecordPbEvent(
+  item: ReportDto['activitySummary'][number],
+  itemId: string,
+  events: ReportDto['pbEvents'],
+  used: Set<number>,
+): ReportDto['pbEvents'][number] | null {
+  const unused = events
+    .map((event, index) => ({ event, index }))
+    .filter(({ index, event }) => !used.has(index) && Boolean(pbLabel(event)))
+
+  const byRecord = unused.find(({ event }) => {
+    if (event.recordId && item.id && event.recordId === item.id) return true
+    if (event.activityId && (event.activityId === item.id || event.activityId === itemId)) return true
+    return false
+  })
+  if (byRecord) {
+    used.add(byRecord.index)
+    return byRecord.event
+  }
+
+  const value = activityNumericValue(item)
+  if (value == null) return null
+  const byValue = unused.filter(({ event }) => event.name === item.name && event.newValue === value)
+  if (byValue.length !== 1) return null
+  used.add(byValue[0]!.index)
+  return byValue[0]!.event
+}
+
+function interestBreakthrough(
+  item: ReportDto['activitySummary'][number],
+  itemId: string,
+  events: ReportDto['pbEvents'],
+  used: Set<number>,
+): { newPb: boolean; deltaLabel: string | null } {
+  if (item.isBreakthrough !== true) {
+    return { newPb: false, deltaLabel: null }
+  }
+  const event = takeRecordPbEvent(item, itemId, events, used)
+  const deltaLabel =
+    (event ? pbLabel(event) : null) ?? (item.delta != null ? `比上次多 ${item.delta}` : null)
+  return { newPb: true, deltaLabel }
+}
+
 export function sameOriginMediaUrl(ticket: Pick<PlaybackTicket, 'url' | 'audioUrl'>): string {
   const raw = ticket.url || ticket.audioUrl
   if (!raw) return raw
@@ -185,14 +237,8 @@ export function adaptReport(dto: ReportDto): DailyReport {
       selected: date === dto.businessDate,
     }
   })
-  const pbByActivity = new Map<string, string>()
-  const pbByName = new Map<string, string>()
-  for (const event of dto.pbEvents ?? []) {
-    const label = pbLabel(event)
-    if (!label) continue
-    if (event.activityId) pbByActivity.set(event.activityId, label)
-    if (event.name) pbByName.set(event.name, label)
-  }
+  const pbEvents = dto.pbEvents ?? []
+  const usedPbEvents = new Set<number>()
   const assignment = dto.optionalAssignmentSummary
   const assigned = filterLearningNames(assignment?.assigned ?? [])
   const mustItems = filterLearningNames(dto.weeklyPlanSummary?.mustItems ?? [])
@@ -248,15 +294,15 @@ export function adaptReport(dto: ReportDto): DailyReport {
       .filter((item) => learningEnabled || !isLearningActivity(item))
       .map((item, index) => {
       const id = item.id ?? `${item.name}-${item.completedAt ?? index}`
-      const deltaLabel = pbByActivity.get(id) ?? pbByName.get(item.name) ?? (item.isBreakthrough && item.delta != null ? `比上次多 ${item.delta}` : null)
+      const breakthrough = interestBreakthrough(item, id, pbEvents, usedPbEvents)
       return {
         id,
         kind: activityKind(item),
         name: item.name,
         result: activityResult(item),
         time: displayClock(item.time ?? item.completedAt) ?? '',
-        newPb: Boolean(deltaLabel) || item.isBreakthrough === true,
-        deltaLabel,
+        newPb: breakthrough.newPb,
+        deltaLabel: breakthrough.deltaLabel,
       }
     }),
     math:
