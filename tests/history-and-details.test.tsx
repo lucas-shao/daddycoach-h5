@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../src/app/App'
 import { queryClient } from '../src/app/queryClient'
 import { fetchCsrf, fetchSession, hydrateFamily, login } from '../src/api/resources'
@@ -56,7 +56,15 @@ describe('历史切日与二级详情', () => {
     expect(await screen.findByText('12 月 22 日 · 今天未完成')).toBeInTheDocument()
   })
 
-  it('可从日报进入数学与英文详情', async () => {
+  it('关闭态直访旧学科详情会回到同日日报', async () => {
+    await loginAndRender('/report/2026-12-23/math/session-1')
+    expect(await screen.findByText('12 月 23 日 · 今天已打卡')).toBeInTheDocument()
+    expect(screen.queryByText('数学辅导')).not.toBeInTheDocument()
+    expect(screen.queryByText('英文跟读')).not.toBeInTheDocument()
+  })
+
+  it('开启学科开关后仍可进入数学与英文详情', async () => {
+    vi.stubEnv('VITE_FEATURE_LEARNING', 'true')
     const user = userEvent.setup()
     await loginAndRender('/report')
     expect(await screen.findByText('数学与今日挑战')).toBeInTheDocument()

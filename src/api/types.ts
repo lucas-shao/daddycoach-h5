@@ -183,9 +183,9 @@ export type ReportDto = {
   pbEvents: PbEvent[]
   optionalAssignmentSummary: OptionalAssignmentSummary | null
   incompleteReasons: IncompleteReasonDto[]
-  challengeSummary: ChallengeSummary | null
-  mathSummary: MathSummaryDto | null
-  englishSummary: EnglishSummaryDto | null
+  challengeSummary?: ChallengeSummary | null
+  mathSummary?: MathSummaryDto | null
+  englishSummary?: EnglishSummaryDto | null
   summary: string | null
   attentionItems: Array<string | { text?: string; factRefs?: number[] }>
   dadNote: DadNoteDto | null

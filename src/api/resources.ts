@@ -1,6 +1,7 @@
 import { api, apiJson, newIdempotencyKey } from './client'
 import { endpoints } from './endpoints'
 import { adaptFamilySettings, adaptNote, adaptReport, defaultAvatarUrl, mergeWeeklyPlanIntoReport, sameOriginMediaUrl } from './adapt'
+import { filterReportDto, filterWeeklyPlan } from './learningFilter'
 import { mondayOfWeek } from './dates'
 import {
   parseCsrf,
@@ -99,7 +100,7 @@ export async function hydrateFamily(): Promise<void> {
 
 export async function fetchReport(date: string, signal?: AbortSignal): Promise<DailyReport> {
   const data = await apiJson<unknown>(endpoints.report(date), { signal })
-  const dto = parseReport(data)
+  const dto = filterReportDto(parseReport(data))
   let adapted = adaptReport(dto)
   if (!Array.isArray(dto.weeklyPlanSummary?.mustItems)) {
     try {
@@ -119,7 +120,7 @@ export async function fetchReport(date: string, signal?: AbortSignal): Promise<D
 
 export async function fetchWeeklyPlan(weekStart: string, signal?: AbortSignal): Promise<WeeklyPlan> {
   const data = await apiJson<unknown>(endpoints.weeklyPlan(weekStart), { signal })
-  return parseWeeklyPlan(data)
+  return filterWeeklyPlan(parseWeeklyPlan(data))
 }
 
 export async function fetchMathDetail(date: string, id: string, signal?: AbortSignal): Promise<MathReportDetail> {

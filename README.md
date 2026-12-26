@@ -57,6 +57,7 @@ npm run preview
 | `VITE_API_BASE` | 后端源站，留空则请求同源 `/api/v1` |
 | `VITE_API_PROXY_TARGET` | Vite 把 `/api` 代理到该地址，默认 `http://127.0.0.1:8080` |
 | `VITE_MOCK_PASSPHRASE` | Mock 口令，默认 `family-demo` |
+| `VITE_FEATURE_LEARNING` | 仅当值为 `true` 时开启数学/英文摘要与详情；默认 `false` |
 
 前端不读取 `DC_SESSION` Cookie，不把口令写入 `localStorage`。所有写请求携带 `X-CSRF-Token` 与 `Idempotency-Key`。
 
@@ -68,7 +69,7 @@ npm run preview
 - 家庭配置 `GET /family/settings`，头像经 `POST /media/{mediaId}/playback`
 - 日报 `GET /reports/{date}`，切日取消在途请求，同日刷新按 `sourceVersion` 丢弃迟到旧快照
 - 周计划 `GET /weekly-plans/{weekStart}`
-- 数学 / 英文详情 `GET /reports/{date}/math/{id}`、`GET /reports/{date}/english/{id}`
+- 数学 / 英文详情 `GET /reports/{date}/math/{id}`、`GET /reports/{date}/english/{id}`（仅 `VITE_FEATURE_LEARNING=true` 时注册路由并请求）
 - 留言 `GET/PUT /dad-notes/{date}`，删除 `DELETE /dad-notes/{date}?version=`
 - 语音 `POST /dad-notes/{date}/audio`，支持 200 同步与 202 轮询 `GET /jobs/{id}`
 - 设置页设备、配对码、隐私确认与家庭数据清空

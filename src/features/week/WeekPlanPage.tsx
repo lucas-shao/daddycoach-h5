@@ -5,6 +5,7 @@ import { formatDateLabel, isIsoDate, mondayOfWeek, weekdayLabel } from '../../ap
 import { session } from '../../api/session'
 import { ApiError } from '../../api/errors'
 import type { WeeklyPlanDay, WeeklyPlanItem } from '../../api/types'
+import { isLearningActivity, isLearningEnabled } from '../../app/featureFlags'
 import styles from '../shared/DetailPage.module.css'
 
 function itemStatus(item: WeeklyPlanItem): string {
@@ -63,7 +64,11 @@ export function WeekPlanPage() {
   }
 
   const plan = planQuery.data
-  const items = plan?.days.flatMap((day) => day.items) ?? []
+  const visibleDays = plan?.days.map((day) => ({
+    ...day,
+    items: isLearningEnabled() ? day.items : day.items.filter((item) => !isLearningActivity(item)),
+  }))
+  const items = visibleDays?.flatMap((day) => day.items) ?? []
   const done = items.filter((item) => item.status === 'completed').length
 
   return (
@@ -83,7 +88,7 @@ export function WeekPlanPage() {
           {plan?.status ? ` · ${plan.status === 'saved' ? '已保存' : '已归档'}` : ' · 尚未排期'}
         </p>
       </section>
-      {plan?.days.map((day) => (
+      {visibleDays?.map((day) => (
         <button
           key={day.businessDate}
           className={styles.day}

@@ -21,6 +21,7 @@ import { useSession } from '../../app/useSession'
 import { ApiError } from '../../api/errors'
 import { shouldUseMock } from '../../api/mockMode'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { isLearningEnabled } from '../../app/featureFlags'
 import type { PairingCode } from '../../api/types'
 import styles from './SettingsPage.module.css'
 
@@ -195,12 +196,20 @@ export function SettingsPage() {
 
       <section className={styles.card}>
         <h2>隐私与数据期限</h2>
-        <ul>
-          <li>女儿说明语音、转写和标签自首次确认起保留 30 天。</li>
-          <li>爸爸留言语音和转写自目标日起保留 30 天，手输文字保留 365 天。</li>
-          <li>已提交英文录音保留 7 天，学习详情保留 180 天。</li>
-          <li>日报摘要、周计划和分配保留 365 天。</li>
-        </ul>
+        {isLearningEnabled() ? (
+          <ul>
+            <li>女儿说明语音、转写和标签自首次确认起保留 30 天。</li>
+            <li>爸爸留言语音和转写自目标日起保留 30 天，手输文字保留 365 天。</li>
+            <li>已提交英文录音保留 7 天，学习详情保留 180 天。</li>
+            <li>日报摘要、周计划和分配保留 365 天。</li>
+          </ul>
+        ) : (
+          <ul>
+            <li>爸爸留言语音从目标日起保留 30 天。女儿未完成说明语音从首次确认起保留 30 天，修改不延长。</li>
+            <li>爸爸留言手输文字保留 365 天。</li>
+            <li>日报摘要、周计划和分配保留 365 天。</li>
+          </ul>
+        )}
         {settings?.privacyConfirmedAt ? (
           <p className={styles.meta}>已于 {settings.privacyConfirmedAt} 确认隐私说明。</p>
         ) : (
