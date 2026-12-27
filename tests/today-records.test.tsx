@@ -83,7 +83,8 @@ describe('今日记录卡片规范', () => {
     expect(text.indexOf('12 月 23 日')).toBeGreaterThan(-1)
     expect(text.indexOf('今日记录')).toBeGreaterThan(text.indexOf('12 月 23 日'))
     expect(screen.getByText('她想告诉你')).toBeInTheDocument()
-    expect(screen.getByText('今日关注')).toBeInTheDocument()
+    expect(screen.queryByText('今日关注')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-icon="message"]')).not.toBeNull()
   })
 
   it('计划全部完成时显示绿色进度胶囊，且不拼接项目名', async () => {

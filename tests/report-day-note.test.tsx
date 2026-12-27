@@ -65,13 +65,14 @@ describe('H5 日报收紧与按天留言', () => {
     expect(screen.getByText('120 个')).toBeInTheDocument()
   })
 
-  it('P0-5/P0-6 空的她想告诉你和今日关注整块隐藏', async () => {
+  it('P0-5/P0-6 空的她想告诉你整块隐藏，且不再展示今日关注', async () => {
     await loginAndRender('/report/2026-12-21')
     expect(await screen.findByText('12 月 21 日')).toBeInTheDocument()
     expect(screen.queryByText('她想告诉你')).not.toBeInTheDocument()
     expect(screen.queryByText('今天没有新的说明。')).not.toBeInTheDocument()
     expect(screen.queryByText('今日关注')).not.toBeInTheDocument()
     expect(screen.queryByText('今天暂无额外关注建议。')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-icon="message"]')).toBeNull()
   })
 
   it('P0-7 日报页移除本周计划横条，周详情路由仍可打开', async () => {
