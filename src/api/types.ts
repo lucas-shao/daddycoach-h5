@@ -75,7 +75,7 @@ export type WeeklyPlanSummary = {
   days: Array<{ date?: IsoDate; businessDate?: IsoDate; status?: string }>
 }
 
-export type ActivityKind = 'piano' | 'jump_rope' | 'english_daily' | 'reading' | 'other'
+export type ActivityKind = 'piano' | 'jump_rope' | 'english_daily' | 'reading' | 'dance' | 'juggle' | 'other'
 
 export type ActivitySummaryItem = {
   id?: string
@@ -94,6 +94,9 @@ export type ActivitySummaryItem = {
   isBreakthrough?: boolean
   completedAt?: string | null
   delta?: number | null
+  planned?: boolean | null
+  inPlan?: boolean | null
+  isPlanned?: boolean | null
 }
 
 export type PbEvent = {
@@ -301,11 +304,13 @@ export type PlanProgress = {
 export type InterestItem = {
   id: string
   kind: ActivityKind
+  code?: string
   name: string
   result: string
   time: string
   newPb: boolean
   deltaLabel: string | null
+  planned?: boolean | null
 }
 
 export type LearningSessionRef = {

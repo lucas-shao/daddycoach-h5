@@ -48,7 +48,7 @@ function createState(): MockState {
   return {
     authenticated: false,
     csrf: 'mock-csrf-anonymous',
-    notes: new Map(),
+    notes: seedNotes(),
     audio: seedAudio(),
     loginFailures: 0,
     idempotency: new Map(),
@@ -65,6 +65,22 @@ function createState(): MockState {
     weeklyPlanSequences: new Map(),
     weeklyPlanFailures: new Set(),
   }
+}
+
+function seedNotes(): Map<string, DadNoteDto> {
+  return new Map([
+    [
+      '2026-12-27',
+      toNoteDto({
+        targetDate: '2026-12-27',
+        version: 1,
+        content: '今天颠球和跳绳都练得很认真，阅读也刷新了纪录，继续保持这个节奏。',
+        audioKey: null,
+        durationSec: null,
+        savedAt: '2026-12-27T18:36:00+08:00',
+      }),
+    ],
+  ])
 }
 
 function seedAudio(): Map<string, { bytes: Uint8Array; durationSec: number }> {

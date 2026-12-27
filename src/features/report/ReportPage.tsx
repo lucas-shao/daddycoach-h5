@@ -12,22 +12,18 @@ import { isLearningEnabled } from '../../app/featureFlags'
 import { NoteEditor } from '../note/NoteEditor'
 import { DadNoteCard } from '../note/DadNoteCard'
 import { VoiceBar } from './VoiceBar'
+import { TodayRecordsCard } from './TodayRecordsCard'
 import {
   IconBulb,
   IconChevronLeft,
   IconChevronRight,
   IconEnglish,
-  IconEnglishDaily,
-  IconJumpRope,
   IconMail,
   IconMath,
   IconMic,
-  IconPiano,
-  IconReading,
-  IconTrophy,
 } from './icons'
 import styles from './ReportPage.module.css'
-import type { DailyReport, InterestItem, PlanItemView } from '../../api/types'
+import type { DailyReport } from '../../api/types'
 
 export function ReportPage() {
   const params = useParams()
@@ -180,64 +176,7 @@ export function ReportPage() {
           </section>
         ))
 
-  const recordsCard = (
-    <section className={styles.card}>
-      <h2>
-        今日记录
-        {report.interests.some((item) => item.newPb) ? (
-          <span className={`${styles.tag} ${styles.warm}`}>
-            <IconTrophy /> 新 PB
-          </span>
-        ) : null}
-        {planStatusLabel(report) ? (
-          <small className={`${styles.end} ${styles.planStatus}`}>{planStatusLabel(report)}</small>
-        ) : null}
-      </h2>
-      {report.interests.length === 0 ? (
-        <p className={styles.muted}>今天还没有兴趣或运动记录。</p>
-      ) : (
-        report.interests.map((item) => (
-          <p key={item.id} className={styles.row}>
-            <InterestIcon kind={item.kind} />
-            {item.name} {item.result}
-            {item.newPb ? (
-              <span className={`${styles.tag} ${styles.warm}`}>{item.deltaLabel ?? '新 PB'}</span>
-            ) : item.deltaLabel ? (
-              <b className={styles.delta}>{item.deltaLabel}</b>
-            ) : null}
-            <small className={styles.end}>{item.time}</small>
-          </p>
-        ))
-      )}
-    </section>
-  )
-
-  const weekPlanCard = (
-    <section className={`${styles.card} ${styles.weekStrip}`}>
-      <b>本周计划</b>
-      <div className={styles.days}>
-        {report.weekDays.map((day) => (
-          <button
-            key={day.date}
-            type="button"
-            className={day.selected ? styles.today : undefined}
-            onClick={() => go(day.date)}
-          >
-            {day.weekdayLabel}
-            <strong>{day.dayOfMonth}</strong>
-          </button>
-        ))}
-      </div>
-      <button
-        className={styles.weekLink}
-        type="button"
-        aria-label="查看本周计划"
-        onClick={() => navigate(`/report/${date}/week`)}
-      >
-        <IconChevronRight />
-      </button>
-    </section>
-  )
+  const recordsCard = <TodayRecordsCard report={report} />
 
   const learningCards =
     learningEnabled && report.math ? (
@@ -373,11 +312,10 @@ export function ReportPage() {
         {reasonCards}
         {learningCards}
         {englishCards}
+        {focusCard}
         {commented && note ? (
           <DadNoteCard note={note} avatar={avatar} onEdit={() => setComposer({ date, mode: 'edit' })} />
         ) : null}
-        {weekPlanCard}
-        {focusCard}
       </Shell>
       {!commented ? (
         <div className={styles.footer}>
@@ -408,28 +346,6 @@ function summaryLine(report: DailyReport): string {
   parts.push(`连续打卡 ${report.streakDays} 天`)
   parts.push(`计划 ${report.planDone}/${report.planTotal}`)
   return parts.join(' · ')
-}
-
-function planItemStatusLabel(item: PlanItemView): string {
-  if (item.status === 'completed') return '已完成'
-  if (item.status === 'locked' || item.locked) return '已锁定'
-  return '待完成'
-}
-
-function planStatusLabel(report: DailyReport): string | null {
-  if (!report.plan.detailsAvailable) return '计划明细暂不可用'
-  if (report.plan.items.length === 0) return null
-  const allDone = report.plan.items.every((item) => item.status === 'completed')
-  const body = report.plan.items.map((item) => `${item.name} · ${planItemStatusLabel(item)}`).join(' · ')
-  return `${allDone ? '✓ ' : ''}计划 ${body}`
-}
-
-function InterestIcon({ kind }: { kind: InterestItem['kind'] }) {
-  if (kind === 'piano') return <IconPiano />
-  if (kind === 'jump_rope') return <IconJumpRope />
-  if (kind === 'english_daily') return <IconEnglishDaily />
-  if (kind === 'reading') return <IconReading />
-  return null
 }
 
 function Shell({

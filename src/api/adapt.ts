@@ -87,8 +87,15 @@ const KIND_BY_IDENTITY: Record<string, DailyReport['interests'][number]['kind']>
   piano: 'piano',
   rope: 'jump_rope',
   jump_rope: 'jump_rope',
+  skip_rope: 'jump_rope',
   english_daily: 'english_daily',
+  english: 'english_daily',
   reading: 'reading',
+  dance: 'dance',
+  juggle: 'juggle',
+  juggling: 'juggle',
+  football: 'juggle',
+  soccer: 'juggle',
 }
 
 function identityToken(value: string | null | undefined): string {
@@ -117,17 +124,28 @@ export function resolveActivityKind(
     item.kind === 'jump_rope' ||
     item.kind === 'english_daily' ||
     item.kind === 'reading' ||
+    item.kind === 'dance' ||
+    item.kind === 'juggle' ||
     item.kind === 'other'
   ) {
     return item.kind
   }
 
   const name = item.name.trim()
-  if (name === '英语') return 'english_daily'
+  if (name === '英语' || name === '英文') return 'english_daily'
   if (name === '阅读') return 'reading'
   if (name.includes('钢琴')) return 'piano'
   if (name.includes('跳绳')) return 'jump_rope'
+  if (name.includes('舞蹈')) return 'dance'
+  if (name.includes('颠球') || name.includes('足球')) return 'juggle'
   return 'other'
+}
+
+function activityPlannedFlag(item: ReportDto['activitySummary'][number]): boolean | null {
+  if (typeof item.planned === 'boolean') return item.planned
+  if (typeof item.inPlan === 'boolean') return item.inPlan
+  if (typeof item.isPlanned === 'boolean') return item.isPlanned
+  return null
 }
 
 function activityResult(item: ReportDto['activitySummary'][number]): string {
@@ -366,11 +384,13 @@ export function adaptReport(dto: ReportDto): DailyReport {
       return {
         id,
         kind: resolveActivityKind(item),
+        code: item.code?.trim() || item.iconKey?.trim() || item.icon_key?.trim() || undefined,
         name: item.name,
         result: activityResult(item),
         time: displayClock(item.time ?? item.completedAt) ?? '',
         newPb: breakthrough.newPb,
         deltaLabel: breakthrough.deltaLabel,
+        planned: activityPlannedFlag(item),
       }
     }),
     math:

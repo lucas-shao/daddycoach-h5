@@ -313,6 +313,102 @@ function buildCheckinMockReport(date: string): ReportDto | null {
     }
   }
 
+  if (date === '2026-12-27') {
+    return {
+      ...base,
+      businessDate: date,
+      generatedAt: '2026-12-27T18:40:00+08:00',
+      checkInSummary: {
+        status: 'checked_in',
+        completedAt: '10:22',
+        streakDays: 6,
+        planDone: 5,
+        planTotal: 5,
+      },
+      weeklyPlanSummary: {
+        weekDone: 17,
+        weekTotal: 18,
+        days: weekDays(date),
+      },
+      activitySummary: [
+        {
+          id: 'piano-27',
+          kind: 'piano',
+          code: 'piano',
+          iconKey: 'piano',
+          name: '钢琴',
+          value: 25,
+          unit: '分钟',
+          completedAt: '2026-12-27T09:12:00+08:00',
+        },
+        {
+          id: 'reading-27',
+          kind: 'reading',
+          code: 'reading',
+          iconKey: 'reading',
+          name: '阅读',
+          value: 30,
+          unit: '分钟',
+          isBreakthrough: true,
+          delta: 10,
+          completedAt: '2026-12-27T09:28:00+08:00',
+        },
+        {
+          id: 'rope-27',
+          kind: 'jump_rope',
+          code: 'rope',
+          iconKey: 'rope',
+          name: '跳绳',
+          value: 128,
+          unit: '个',
+          isBreakthrough: true,
+          delta: 48,
+          completedAt: '2026-12-27T09:39:00+08:00',
+        },
+        {
+          id: 'dance-27',
+          kind: 'dance',
+          code: 'dance',
+          iconKey: 'dance',
+          name: '舞蹈',
+          value: 20,
+          unit: '分钟',
+          completedAt: '2026-12-27T10:05:00+08:00',
+        },
+        {
+          id: 'juggle-27',
+          kind: 'juggle',
+          code: 'juggling',
+          iconKey: 'juggling',
+          name: '颠球',
+          value: 36,
+          unit: '个',
+          completedAt: '2026-12-27T10:22:00+08:00',
+        },
+        {
+          id: 'english-27',
+          kind: 'english_daily',
+          code: 'english_daily',
+          iconKey: 'english_daily',
+          name: '英语',
+          value: 20,
+          unit: '分钟',
+          completedAt: '2026-12-27T18:20:00+08:00',
+        },
+      ],
+      pbEvents: [
+        { id: 'pb-reading-27', activityId: 'reading-27', name: '阅读', previousValue: 20, newValue: 30, delta: 10, label: '比上次多 10' },
+        { id: 'pb-rope-27', activityId: 'rope-27', name: '跳绳', previousValue: 80, newValue: 128, delta: 48, label: '比上次多 48' },
+      ],
+      optionalAssignmentSummary: null,
+      incompleteReasons: [],
+      challengeSummary: null,
+      mathSummary: null,
+      englishSummary: null,
+      attentionItems: [],
+    }
+  }
+
   return null
 }
 
@@ -675,10 +771,16 @@ function buildCheckinMockWeeklyPlan(weekStart: string): WeeklyPlan | null {
         businessDate: '2026-12-27',
         editable: true,
         isRestDay: false,
-        items: [],
-        mandatoryCount: 0,
-        poolCount: 0,
-        expectedDrawCount: 0,
+        items: [
+          planItem('p-27-piano', '钢琴', 'piano', 'MANDATORY', 'completed', true, 1),
+          planItem('p-27-dance', '舞蹈', 'dance', 'OPTIONAL_POOL', 'completed', true, 2),
+          planItem('p-27-rope', '跳绳', 'rope', 'OPTIONAL_POOL', 'completed', true, 3),
+          planItem('p-27-juggle', '颠球', 'juggling', 'OPTIONAL_POOL', 'completed', true, 4),
+          planItem('p-27-reading', '阅读', 'reading', 'MANDATORY', 'completed', true, 5),
+        ],
+        mandatoryCount: 2,
+        poolCount: 3,
+        expectedDrawCount: 3,
       },
     ],
   }

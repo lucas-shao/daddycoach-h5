@@ -96,8 +96,9 @@ describe('日报兴趣记录按自身突破标记展示', () => {
     renderApp('/report')
     expect(await screen.findByText('今日记录')).toBeInTheDocument()
     const section = interestSection()
-    expect(within(section).getByText('跳绳 86 个')).toBeInTheDocument()
-    expect(within(section).getByText('跳绳 120 个')).toBeInTheDocument()
+    expect(within(section).getByText('86 个')).toBeInTheDocument()
+    expect(within(section).getByText('120 个')).toBeInTheDocument()
+    expect(within(section).queryByText('★ 新纪录')).not.toBeInTheDocument()
     expect(within(section).queryByText('新 PB')).not.toBeInTheDocument()
     expect(within(section).queryByText('比上次多 34')).not.toBeInTheDocument()
   })
@@ -130,12 +131,13 @@ describe('日报兴趣记录按自身突破标记展示', () => {
     renderApp('/report')
     expect(await screen.findByText('今日记录')).toBeInTheDocument()
     const section = interestSection()
-    const rope86 = within(section).getByText('跳绳 86 个').closest('p') as HTMLElement
-    const rope120 = within(section).getByText('跳绳 120 个').closest('p') as HTMLElement
+    const rope86 = within(section).getByText('86 个').closest('[data-record-row]') as HTMLElement
+    const rope120 = within(section).getByText('120 个').closest('[data-record-row]') as HTMLElement
+    expect(within(rope86).queryByText('★ 新纪录')).not.toBeInTheDocument()
     expect(within(rope86).queryByText('新 PB')).not.toBeInTheDocument()
     expect(within(rope86).queryByText('比上次多 34')).not.toBeInTheDocument()
     expect(within(rope120).getByText('比上次多 34')).toBeInTheDocument()
     expect(within(section).getAllByText('比上次多 34')).toHaveLength(1)
-    expect(within(section).getByText('新 PB')).toBeInTheDocument()
+    expect(within(section).getByText('★ 新纪录')).toBeInTheDocument()
   })
 })
