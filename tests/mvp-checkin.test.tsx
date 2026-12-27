@@ -151,12 +151,14 @@ describe('MVP 关闭态路由守卫', () => {
 })
 
 describe('MVP 关闭态设置与周计划', () => {
-  it('设置页隐私文案不含学科词', async () => {
+  it('设置页不再展示隐私文案，也不含学科词', async () => {
     await loginSession()
     renderApp('/settings')
+    expect(await screen.findByText('学习设备')).toBeInTheDocument()
+    expect(screen.queryByText('隐私与数据期限')).not.toBeInTheDocument()
     expect(
-      await screen.findByText('爸爸留言语音从目标日起保留 30 天。女儿未完成说明语音从首次确认起保留 30 天，修改不延长。'),
-    ).toBeInTheDocument()
+      screen.queryByText('爸爸留言语音从目标日起保留 30 天。女儿未完成说明语音从首次确认起保留 30 天，修改不延长。'),
+    ).not.toBeInTheDocument()
     expect(screen.queryByText(/数学|英文|跟读|错题|今日挑战|单词|做题/)).not.toBeInTheDocument()
   })
 

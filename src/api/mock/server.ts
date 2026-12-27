@@ -12,7 +12,7 @@ import {
   mockReminders,
   toNoteDto,
 } from './data'
-import type { DadNoteDto, DeviceItem, EnglishReportDetail, JobDto } from '../types'
+import type { DadAvatarRef, DadNoteDto, DeviceItem, EnglishReportDetail, JobDto } from '../types'
 import { isLearningEnabled } from '../../app/featureFlags'
 import { countGraphemes } from '../../features/note/graphemes'
 
@@ -39,9 +39,36 @@ type MockState = {
 
 const state: MockState = createState()
 const requestedPaths: string[] = []
+const inflightPaths: string[] = []
+const pathDelays = new Map<string, number>()
+const requestEvents: Array<{ path: string; type: 'start' | 'end'; active: string[] }> = []
+let dadAvatar: DadAvatarRef = mockFamilySettings.dadAvatar
+let playbackSeq = 0
+let playbackTtlMs = 5 * 60 * 1000
 
 export function getMockRequestedPaths(): string[] {
   return [...requestedPaths]
+}
+
+export function getMockRequestEvents(): Array<{ path: string; type: 'start' | 'end'; active: string[] }> {
+  return requestEvents.map((event) => ({ ...event, active: [...event.active] }))
+}
+
+export function setMockDadAvatar(avatar: DadAvatarRef): void {
+  dadAvatar = avatar
+}
+
+export function setMockPlaybackTtlMs(ms: number): void {
+  playbackTtlMs = ms
+}
+
+export function setMockAuthenticated(authenticated: boolean): void {
+  state.authenticated = authenticated
+}
+
+export function setMockPathDelay(path: string, ms: number | null): void {
+  if (ms == null) pathDelays.delete(path)
+  else pathDelays.set(path, ms)
 }
 
 function createState(): MockState {
@@ -93,6 +120,12 @@ function seedAudio(): Map<string, { bytes: Uint8Array; durationSec: number }> {
 export function resetMockServer(): void {
   Object.assign(state, createState())
   requestedPaths.length = 0
+  inflightPaths.length = 0
+  pathDelays.clear()
+  requestEvents.length = 0
+  dadAvatar = mockFamilySettings.dadAvatar
+  playbackSeq = 0
+  playbackTtlMs = 5 * 60 * 1000
 }
 
 export function setMockAudioAsync(enabled: boolean): void {
@@ -260,10 +293,28 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   const { path, search } = pathOf(input)
   const method = methodOf(input, init)
   requestedPaths.push(path)
-  if (import.meta.env.MODE !== 'test') {
-    await new Promise((resolve) => setTimeout(resolve, 20))
+  inflightPaths.push(path)
+  requestEvents.push({ path, type: 'start', active: [...inflightPaths] })
+  const delayMs = pathDelays.get(path) ?? (import.meta.env.MODE !== 'test' ? 20 : 0)
+  try {
+    if (delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs))
+    }
+    return await dispatchMock(path, search, method, input, init)
+  } finally {
+    const index = inflightPaths.lastIndexOf(path)
+    if (index >= 0) inflightPaths.splice(index, 1)
+    requestEvents.push({ path, type: 'end', active: [...inflightPaths] })
   }
+}
 
+async function dispatchMock(
+  path: string,
+  search: URLSearchParams,
+  method: string,
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
   if (path === '/auth/csrf' && method === 'GET') {
     return ok({ csrfToken: state.csrf })
   }
@@ -310,7 +361,7 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (path === '/family/settings' && method === 'GET') {
     const authError = requireAuth()
     if (authError) return authError
-    return ok({ ...mockFamilySettings, privacyConfirmedAt: state.privacyConfirmedAt })
+    return ok({ ...mockFamilySettings, dadAvatar, privacyConfirmedAt: state.privacyConfirmedAt })
   }
 
   if (path === '/family/privacy-confirmation' && method === 'PUT') {
@@ -583,11 +634,15 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     const id = decodeURIComponent(playbackMatch[1] ?? '')
     const stored = state.audio.get(id)
     if (!stored && id !== 'dad-avatar') return fail(403, 'MEDIA_NOT_ACCESSIBLE', '这段录音暂时无法播放')
-    const url = id === 'dad-avatar' ? '/dad-avatar.png' : `/api/v1/media/${encodeURIComponent(id)}/content?ticket=mock`
+    playbackSeq += 1
+    const url =
+      id === 'dad-avatar'
+        ? `/api/v1/media/dad-avatar/content?ticket=mock-${playbackSeq}`
+        : `/api/v1/media/${encodeURIComponent(id)}/content?ticket=mock`
     return ok({
       url,
       audioUrl: url,
-      expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      expiresAt: new Date(Date.now() + playbackTtlMs).toISOString(),
       mediaType: id === 'dad-avatar' ? 'image/png' : 'audio/wav',
       durationSec: stored?.durationSec ?? null,
     })

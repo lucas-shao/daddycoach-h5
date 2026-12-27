@@ -58,6 +58,7 @@ beforeEach(() => {
     dadNoteTranscriptionAvailable: false,
   }
   session.capabilities = { whisper: false, dadNoteTranscriptionAvailable: false }
+  session.familyHydrated = false
   session.resetExpireLock()
   queryClient.clear()
   vi.stubGlobal('Audio', FakeAudio)

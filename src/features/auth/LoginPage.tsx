@@ -1,6 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { fetchCsrf, fetchSession, hydrateFamily, login } from '../../api/resources'
+import {
+  applyFamilySettings,
+  ensureSessionReady,
+  fetchCsrf,
+  fetchFamilySettings,
+  fetchSession,
+  login,
+} from '../../api/resources'
 import { session } from '../../api/session'
 import { ApiError } from '../../api/errors'
 import { sanitizeReturnPath } from '../../app/safeRedirect'
@@ -20,14 +27,8 @@ export function LoginPage() {
     session.resetExpireLock()
     void (async () => {
       try {
-        const csrf = await fetchCsrf()
-        session.setCsrf(csrf.csrfToken)
-        const snapshot = await fetchSession()
-        if (snapshot) {
-          session.applySession(snapshot)
-          await hydrateFamily()
-          navigate(from, { replace: true })
-        }
+        const ok = await ensureSessionReady()
+        if (ok) navigate(from, { replace: true })
       } catch {
         // 登录页允许在会话探测失败时继续输入口令
       }
@@ -46,12 +47,12 @@ export function LoginPage() {
       }
       const loggedIn = await login(passphrase)
       session.setCsrf(loggedIn.csrfToken)
-      const snapshot = await fetchSession()
+      const [snapshot, settings] = await Promise.all([fetchSession(), fetchFamilySettings()])
       if (!snapshot) {
         throw new ApiError(401, '口令无效，请重试', 'UNAUTHENTICATED')
       }
       session.applySession(snapshot)
-      await hydrateFamily()
+      await applyFamilySettings(settings)
       setPassphrase('')
       navigate(from, { replace: true })
     } catch (err) {

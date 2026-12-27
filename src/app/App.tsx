@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { queryClient } from './queryClient'
 import { SessionGuard } from './SessionGuard'
 import { LoginPage } from '../features/auth/LoginPage'
@@ -25,67 +25,45 @@ function LearningDetailFallback() {
   )
 }
 
+function GuardedLayout() {
+  return (
+    <SessionGuard>
+      <Outlet />
+    </SessionGuard>
+  )
+}
+
 export function AppRoutes() {
   const learningEnabled = isLearningEnabled()
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route
-        path="/report"
-        element={
-          <SessionGuard>
-            <ReportPage />
-          </SessionGuard>
-        }
-      />
-      <Route
-        path="/report/:date/week"
-        element={
-          <SessionGuard>
-            <WeekPlanPage />
-          </SessionGuard>
-        }
-      />
-      {learningEnabled ? (
-        <>
-          <Route
-            path="/report/:date/math/:id"
-            element={
-              <SessionGuard>
+      <Route element={<GuardedLayout />}>
+        <Route path="/report" element={<ReportPage />} />
+        <Route path="/report/:date/week" element={<WeekPlanPage />} />
+        {learningEnabled ? (
+          <>
+            <Route
+              path="/report/:date/math/:id"
+              element={
                 <Suspense fallback={<LearningDetailFallback />}>
                   <MathDetailPage />
                 </Suspense>
-              </SessionGuard>
-            }
-          />
-          <Route
-            path="/report/:date/english/:id"
-            element={
-              <SessionGuard>
+              }
+            />
+            <Route
+              path="/report/:date/english/:id"
+              element={
                 <Suspense fallback={<LearningDetailFallback />}>
                   <EnglishDetailPage />
                 </Suspense>
-              </SessionGuard>
-            }
-          />
-        </>
-      ) : null}
-      <Route
-        path="/report/:date"
-        element={
-          <SessionGuard>
-            <ReportPage />
-          </SessionGuard>
-        }
-      />
-      <Route
-        path="/settings"
-        element={
-          <SessionGuard>
-            <SettingsPage />
-          </SessionGuard>
-        }
-      />
+              }
+            />
+          </>
+        ) : null}
+        <Route path="/report/:date" element={<ReportPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+      </Route>
       <Route path="/" element={<Navigate to="/report" replace />} />
       <Route path="*" element={<ReportFallback />} />
     </Routes>

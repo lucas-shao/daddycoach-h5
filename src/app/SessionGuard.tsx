@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { fetchCsrf, fetchSession, hydrateFamily } from '../api/resources'
+import { clearAvatarPlaybackCache, ensureSessionReady, isSessionHydrated } from '../api/resources'
 import { session } from '../api/session'
 import { queryClient } from './queryClient'
 import { audioPlayer } from '../audio/AudioPlayer'
@@ -10,14 +10,15 @@ import { ApiError } from '../api/errors'
 
 export function SessionGuard({ children }: { children: ReactNode }) {
   const location = useLocation()
-  const [ready, setReady] = useState(session.authenticated)
-  const [allowed, setAllowed] = useState(session.authenticated)
+  const [ready, setReady] = useState(isSessionHydrated())
+  const [allowed, setAllowed] = useState(isSessionHydrated())
 
   useEffect(() => {
     const unsubscribe = session.onExpire(() => {
       cancelRecording()
       audioPlayer.releaseAll()
       queryClient.clear()
+      clearAvatarPlaybackCache()
       setAllowed(false)
       setReady(true)
     })
@@ -26,24 +27,11 @@ export function SessionGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false
-    async function verify() {
+    async function verify(force = false) {
       try {
-        if (!session.csrf) {
-          const csrf = await fetchCsrf()
-          if (cancelled) return
-          session.setCsrf(csrf.csrfToken)
-        }
-        const snapshot = await fetchSession()
+        const ok = await ensureSessionReady({ force })
         if (cancelled) return
-        if (!snapshot) {
-          setAllowed(false)
-          setReady(true)
-          return
-        }
-        session.applySession(snapshot)
-        await hydrateFamily()
-        if (cancelled) return
-        setAllowed(true)
+        setAllowed(ok)
         setReady(true)
       } catch (error) {
         if (cancelled) return
@@ -58,14 +46,14 @@ export function SessionGuard({ children }: { children: ReactNode }) {
     }
     void verify()
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) void verify()
+      if (event.persisted) void verify(true)
     }
     window.addEventListener('pageshow', onPageShow)
     return () => {
       cancelled = true
       window.removeEventListener('pageshow', onPageShow)
     }
-  }, [location.pathname])
+  }, [])
 
   if (!ready) {
     return (
