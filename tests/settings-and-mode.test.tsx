@@ -8,6 +8,7 @@ import { queryClient } from '../src/app/queryClient'
 import { fetchCsrf, fetchSession, hydrateFamily, login } from '../src/api/resources'
 import { session } from '../src/api/session'
 import { resolveApiMode, shouldUseMock } from '../src/api/mockMode'
+import { getMockRequestedPaths } from '../src/api/mock/server'
 
 async function loginAndRender(path = '/settings') {
   const csrf = await fetchCsrf()
@@ -27,23 +28,27 @@ async function loginAndRender(path = '/settings') {
 }
 
 describe('H02 设置页', () => {
-  it('展示家庭配置、设备、提醒边界和隐私确认时间', async () => {
+  it('只展示学习设备、配对码和退出登录，且不再请求家庭配置与提醒', async () => {
     const user = userEvent.setup()
     await loginAndRender('/settings')
     expect(await screen.findByText('学习设备')).toBeInTheDocument()
     expect(await screen.findByText('学习 iPad')).toBeInTheDocument()
-    expect(screen.getByText(/配置版本/)).toBeInTheDocument()
-    expect(screen.getByText(/自动转写 未开启/)).toBeInTheDocument()
-    expect(await screen.findByText(/Mock 示例状态/)).toBeInTheDocument()
-    expect(screen.getByText(/已于 2026-12-01T08:00:00\+08:00 确认隐私说明/)).toBeInTheDocument()
-    expect(
-      screen.getByText('爸爸留言语音从目标日起保留 30 天。女儿未完成说明语音从首次确认起保留 30 天，修改不延长。'),
-    ).toBeInTheDocument()
-    expect(screen.queryByText(/英文录音/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/学习详情/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '返回日报' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '设置' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '退出登录' })).toBeInTheDocument()
+    expect(screen.queryByText('家庭会话')).not.toBeInTheDocument()
+    expect(screen.queryByText(/配置版本/)).not.toBeInTheDocument()
+    expect(screen.queryByText('提醒设置')).not.toBeInTheDocument()
+    expect(screen.queryByText('隐私与数据期限')).not.toBeInTheDocument()
+    expect(screen.queryByText('清空家庭数据')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Mock 示例状态/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/确认隐私说明/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '生成 10 分钟配对码' }))
     expect(await screen.findByText(/仅展示一次/)).toBeInTheDocument()
     expect(screen.getByText(/480001/)).toBeInTheDocument()
+    expect(getMockRequestedPaths().filter((path) => path === '/devices').length).toBeGreaterThan(0)
+    expect(getMockRequestedPaths().filter((path) => path === '/family/settings')).toHaveLength(1)
+    expect(getMockRequestedPaths()).not.toContain('/settings/reminders')
   })
 })
 

@@ -30,38 +30,16 @@
   padding: var(--card-pad);
 }
 
-.profile {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.profile img {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-}
-
-.profile p,
-.card li,
-.meta,
-.device p {
-  color: var(--muted);
-}
-
 .card h2 {
   font-size: var(--title);
   margin-bottom: 8px;
 }
 
-.card ul {
-  margin: 0;
-  padding-left: 18px;
-  line-height: 1.6;
+.device p {
+  color: var(--muted);
 }
 
-.device,
-.row {
+.device {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -69,23 +47,14 @@
   margin-top: 8px;
 }
 
-.smallBtn,
-.dangerBtn {
+.smallBtn {
   min-height: var(--hit);
   border: 0;
   border-radius: var(--control-radius);
   padding: 0 12px;
   font-weight: 700;
-}
-
-.smallBtn {
   background: var(--amber-fill);
   color: var(--amber-ink);
-}
-
-.dangerBtn {
-  background: #fff1f0;
-  color: #b42318;
 }
 
 .code {
@@ -94,32 +63,6 @@
   color: var(--amber-ink);
   border-radius: 10px;
   padding: 8px 10px;
-}
-
-.dangerZone {
-  border-color: #f3c7c2;
-}
-
-.wipeBox {
-  margin-top: 12px;
-  background: white;
-  border: 1px solid var(--stroke);
-  border-radius: var(--card-radius);
-  padding: 14px;
-}
-
-.wipeBox label {
-  display: block;
-  margin-top: 10px;
-}
-
-.wipeBox input {
-  width: 100%;
-  height: var(--hit);
-  margin-top: 6px;
-  border: 1px solid var(--input-line);
-  border-radius: var(--control-radius);
-  padding: 0 12px;
 }
 
 .logout {
