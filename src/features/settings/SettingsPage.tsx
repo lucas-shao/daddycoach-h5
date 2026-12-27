@@ -9,6 +9,7 @@ import {
   fetchDevices,
   fetchFamilySettings,
   fetchReminders,
+  clearAvatarPlaybackCache,
   hydrateFamily,
   logout,
 } from '../../api/resources'
@@ -61,6 +62,7 @@ export function SettingsPage() {
       cancelRecording()
       audioPlayer.releaseAll()
       queryClient.clear()
+      clearAvatarPlaybackCache()
       session.markLoggedOut()
       navigate('/login', { replace: true })
     } catch {
@@ -112,6 +114,7 @@ export function SettingsPage() {
       cancelRecording()
       audioPlayer.releaseAll()
       queryClient.clear()
+      clearAvatarPlaybackCache()
       session.markLoggedOut()
       navigate('/login', { replace: true })
     } catch (err) {

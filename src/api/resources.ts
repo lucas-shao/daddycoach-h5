@@ -52,9 +52,55 @@ import { noteAudioFileName } from '../audio/transcode'
 
 const reportSnapshots = new Map<string, DailyReport>()
 
+const PLAYBACK_SAFETY_BUFFER_MS = 30_000
+const PLAYBACK_DEFAULT_TTL_MS = 4 * 60_000
+
+type AvatarPlaybackCache = {
+  epoch: number
+  mediaId: string
+  url: string
+  freshUntil: number
+}
+
+let csrfInflight: Promise<{ csrfToken: string }> | null = null
+let hydrateInflight: Promise<void> | null = null
+let bootstrapInflight: Promise<boolean> | null = null
+let avatarPlaybackCache: AvatarPlaybackCache | null = null
+let avatarPlaybackInflight: { mediaId: string; promise: Promise<string> } | null = null
+
+export function clearAvatarPlaybackCache(): void {
+  avatarPlaybackCache = null
+  avatarPlaybackInflight = null
+}
+
+export function resetSessionRuntime(): void {
+  csrfInflight = null
+  hydrateInflight = null
+  bootstrapInflight = null
+  clearAvatarPlaybackCache()
+}
+
+export function isSessionHydrated(): boolean {
+  return session.authenticated && session.familyHydrated
+}
+
+function playbackFreshUntil(expiresAt: string): number {
+  const parsed = Date.parse(expiresAt)
+  if (!Number.isFinite(parsed)) {
+    return Date.now() + PLAYBACK_DEFAULT_TTL_MS
+  }
+  return parsed - PLAYBACK_SAFETY_BUFFER_MS
+}
+
 export async function fetchCsrf(signal?: AbortSignal): Promise<{ csrfToken: string }> {
-  const data = await apiJson<unknown>(endpoints.csrf(), { signal, skipAuthExpire: true })
-  return parseCsrf(data)
+  if (!signal && csrfInflight) return csrfInflight
+  const request = apiJson<unknown>(endpoints.csrf(), { signal, skipAuthExpire: true }).then(parseCsrf)
+  if (!signal) csrfInflight = request
+  try {
+    return await request
+  } finally {
+    if (!signal && csrfInflight === request) csrfInflight = null
+  }
 }
 
 export async function fetchSession(signal?: AbortSignal): Promise<SessionPayload | null> {
@@ -89,21 +135,99 @@ export async function fetchFamilySettings(signal?: AbortSignal): Promise<FamilyS
   return parseFamilySettings(data)
 }
 
-export async function hydrateFamily(): Promise<void> {
-  const settings = await fetchFamilySettings()
+async function resolveDadAvatarPlaybackUrl(mediaId: string): Promise<string> {
+  const cached = avatarPlaybackCache
+  if (
+    cached &&
+    cached.epoch === session.epoch &&
+    cached.mediaId === mediaId &&
+    Date.now() < cached.freshUntil
+  ) {
+    return cached.url
+  }
+  if (avatarPlaybackInflight && avatarPlaybackInflight.mediaId === mediaId) {
+    return avatarPlaybackInflight.promise
+  }
+  const promise = (async () => {
+    const ticket = await fetchPlaybackTicket(mediaId)
+    const url = sameOriginMediaUrl(ticket)
+    avatarPlaybackCache = {
+      epoch: session.epoch,
+      mediaId,
+      url,
+      freshUntil: playbackFreshUntil(ticket.expiresAt),
+    }
+    return url
+  })()
+  avatarPlaybackInflight = { mediaId, promise }
+  try {
+    return await promise
+  } finally {
+    if (avatarPlaybackInflight?.promise === promise) {
+      avatarPlaybackInflight = null
+    }
+  }
+}
+
+export async function applyFamilySettings(settings: FamilySettings): Promise<void> {
   let avatarUrl: string | null = defaultAvatarUrl()
   if (settings.dadAvatar?.mediaId) {
     try {
-      const ticket = await fetchPlaybackTicket(settings.dadAvatar.mediaId)
-      avatarUrl = sameOriginMediaUrl(ticket)
+      avatarUrl = await resolveDadAvatarPlaybackUrl(settings.dadAvatar.mediaId)
     } catch {
       avatarUrl = defaultAvatarUrl()
     }
+  } else {
+    clearAvatarPlaybackCache()
   }
   session.applyFamily(adaptFamilySettings(settings, avatarUrl), {
     whisper: settings.features.whisperDeployed,
     dadNoteTranscriptionAvailable: settings.features.dadNoteTranscriptionAvailable,
   })
+}
+
+export async function hydrateFamily(): Promise<void> {
+  if (hydrateInflight) return hydrateInflight
+  hydrateInflight = (async () => {
+    const settings = await fetchFamilySettings()
+    await applyFamilySettings(settings)
+  })().finally(() => {
+    hydrateInflight = null
+  })
+  return hydrateInflight
+}
+
+export async function ensureSessionReady(options?: { force?: boolean }): Promise<boolean> {
+  if (!options?.force && isSessionHydrated()) {
+    return true
+  }
+  if (bootstrapInflight) return bootstrapInflight
+  const request = (async () => {
+    const csrfTask = session.csrf
+      ? Promise.resolve(session.csrf)
+      : fetchCsrf().then((payload) => {
+          session.setCsrf(payload.csrfToken)
+          return payload.csrfToken
+        })
+    const sessionTask = fetchSession()
+    const [, snapshot] = await Promise.all([csrfTask, sessionTask])
+    if (!snapshot) {
+      clearAvatarPlaybackCache()
+      if (session.authenticated) {
+        session.expire()
+      }
+      return false
+    }
+    session.applySession(snapshot)
+    await hydrateFamily()
+    return true
+  })()
+  bootstrapInflight = request
+  try {
+    return await request
+  } finally {
+    if (bootstrapInflight === request) bootstrapInflight = null
+  }
 }
 
 function isAbortError(error: unknown): boolean {
@@ -126,13 +250,24 @@ function weeklyPlanDayMissingItems(plan: WeeklyPlan, businessDate: string): bool
   return !day || day.items.length === 0
 }
 
+type WeeklyPlanPrefetch =
+  | { ok: true; weekStart: string; plan: WeeklyPlan }
+  | { ok: false; weekStart: string; error: unknown }
+
 async function attachWeeklyPlanDetails(
   adapted: DailyReport,
   businessDate: string,
   signal?: AbortSignal,
+  prefetched?: WeeklyPlanPrefetch,
 ): Promise<DailyReport> {
   const weekStart = mondayOfWeek(businessDate)
-  let plan = await fetchWeeklyPlan(weekStart, signal)
+  let plan: WeeklyPlan
+  if (prefetched && prefetched.weekStart === weekStart) {
+    if (!prefetched.ok) throw prefetched.error
+    plan = prefetched.plan
+  } else {
+    plan = await fetchWeeklyPlan(weekStart, signal)
+  }
   if (reportHasPlanProgress(adapted) && weeklyPlanDayMissingItems(plan, businessDate)) {
     plan = await fetchWeeklyPlan(weekStart, signal)
   }
@@ -146,12 +281,18 @@ async function attachWeeklyPlanDetails(
 }
 
 export async function fetchReport(date: string, signal?: AbortSignal): Promise<DailyReport> {
-  const data = await apiJson<unknown>(endpoints.report(date), { signal })
+  const weekStart = mondayOfWeek(date)
+  const reportPromise = apiJson<unknown>(endpoints.report(date), { signal })
+  const planPromise: Promise<WeeklyPlanPrefetch> = fetchWeeklyPlan(weekStart, signal).then(
+    (plan) => ({ ok: true, weekStart, plan }),
+    (error: unknown) => ({ ok: false, weekStart, error }),
+  )
+  const data = await reportPromise
   const parsed = parseReport(data)
   const dto = filterReportDto(parsed)
   let adapted = adaptReport(dto)
   try {
-    adapted = await attachWeeklyPlanDetails(adapted, dto.businessDate, signal)
+    adapted = await attachWeeklyPlanDetails(adapted, dto.businessDate, signal, await planPromise)
   } catch (error) {
     if (isAbortError(error) || signal?.aborted) throw error
     adapted = markPlanDetailsUnavailable(adapted)
@@ -350,4 +491,5 @@ export async function deleteFamilyData(passphrase: string, confirm: string): Pro
 
 export function resetReportSnapshots(): void {
   reportSnapshots.clear()
+  resetSessionRuntime()
 }

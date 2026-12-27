@@ -11,6 +11,7 @@ export type SessionView = {
   tomorrow: string | null
   family: FamilyConfig
   capabilities: Capabilities
+  familyHydrated: boolean
   version: number
 }
 
@@ -29,6 +30,7 @@ class SessionStore {
   tomorrow: string | null = null
   family: FamilyConfig = { ...emptyFamily }
   capabilities: Capabilities = { whisper: false, dadNoteTranscriptionAvailable: false }
+  familyHydrated = false
   version = 0
   private expireHandlers = new Set<ExpireHandler>()
   private listeners = new Set<Listener>()
@@ -43,6 +45,7 @@ class SessionStore {
       tomorrow: this.tomorrow,
       family: this.family,
       capabilities: this.capabilities,
+      familyHydrated: this.familyHydrated,
       version: this.version,
     }
   }
@@ -78,6 +81,7 @@ class SessionStore {
   applyFamily(family: FamilyConfig, capabilities: Capabilities): void {
     this.family = family
     this.capabilities = capabilities
+    this.familyHydrated = true
     this.emit()
   }
 
@@ -88,6 +92,7 @@ class SessionStore {
     this.tomorrow = null
     this.family = { ...emptyFamily }
     this.capabilities = { whisper: false, dadNoteTranscriptionAvailable: false }
+    this.familyHydrated = false
     this.emit()
   }
 
@@ -103,6 +108,7 @@ class SessionStore {
     this.tomorrow = null
     this.family = { ...emptyFamily }
     this.capabilities = { whisper: false, dadNoteTranscriptionAvailable: false }
+    this.familyHydrated = false
     for (const handler of this.expireHandlers) {
       handler()
     }
