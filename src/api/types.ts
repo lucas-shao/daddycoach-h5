@@ -507,7 +507,7 @@ export type VersionConflictData = {
 }
 
 export const DEFAULT_CHILD_NICKNAME = '孩子'
-export const DEFAULT_DAD_AVATAR = '/dad.svg'
+export const DEFAULT_DAD_AVATAR = '/dad-avatar.png'
 export const NOTE_TEXT_LIMIT = 120
 export const NOTE_AUDIO_MAX_SEC = 60
 export const NOTE_AUDIO_MIN_SEC = 1

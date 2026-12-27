@@ -3,7 +3,7 @@ import { resolveChildNickname, resolveDadAvatar } from '../src/api/validate'
 
 describe('家庭素材兜底', () => {
   it('缺失时使用默认头像和中性称呼', () => {
-    expect(resolveDadAvatar({ dadAvatarUrl: null })).toBe('/dad.svg')
+    expect(resolveDadAvatar({ dadAvatarUrl: null })).toBe('/dad-avatar.png')
     expect(resolveChildNickname({ childNickname: null })).toBe('孩子')
   })
 
