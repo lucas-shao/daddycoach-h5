@@ -73,21 +73,53 @@ export function IconTrophy() {
 
 export function IconPiano() {
   return (
-    <svg width="23" height="23" viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="3" y="11" width="58" height="43" rx="8" fill="#47547a" />
+    <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true" data-icon="piano">
+      <rect x="3" y="11" width="58" height="43" rx="8" fill="#4F46E5" />
       <rect x="7" y="22" width="50" height="27" rx="3" fill="white" />
-      <path stroke="#7e85aa" d="M17 22v27m10 0V22m10 0v27m10 0V22" />
-      <path stroke="#303956" strokeWidth="6" d="M17 22v16m10 0V22m20 0v16" />
-      <circle cx="12" cy="17" r="2" fill="#ffcb65" />
+      <path stroke="#A5B4FC" d="M17 22v27m10 0V22m10 0v27m10 0V22" />
+      <path stroke="#312E81" strokeWidth="6" d="M17 22v16m10 0V22m20 0v16" />
+      <circle cx="12" cy="17" r="2" fill="#C7D2FE" />
     </svg>
   )
 }
 
 export function IconJumpRope() {
   return (
-    <svg width="23" height="23" viewBox="0 0 64 64" aria-hidden="true">
-      <path fill="none" stroke="#299d94" strokeWidth="5" d="M11 28C-5 60 36 69 39 45S17 26 24 46S72 52 52 24" />
-      <path stroke="#ed9147" strokeWidth="10" strokeLinecap="round" d="M10 28L19 9M53 26L43 8" />
+    <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true" data-icon="jump_rope">
+      <path fill="none" stroke="#0D9488" strokeWidth="5" d="M11 28C-5 60 36 69 39 45S17 26 24 46S72 52 52 24" />
+      <path stroke="#14B8A6" strokeWidth="10" strokeLinecap="round" d="M10 28L19 9M53 26L43 8" />
+    </svg>
+  )
+}
+
+export function IconDance() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true" data-icon="dance">
+      <circle cx="32" cy="12" r="6" fill="#DB2777" />
+      <path fill="#F9A8D4" d="M24 20h16l3 8H21Z" />
+      <path fill="#DB2777" d="M18 28h28l8 22H10Z" />
+      <path fill="#FDF2F8" d="M22 32h20l4 14H18Z" />
+      <path stroke="#DB2777" strokeWidth="3.5" strokeLinecap="round" d="M24 50v8M40 50v8" />
+      <path stroke="#DB2777" strokeWidth="3.5" strokeLinecap="round" d="M20 58h8M36 58h8" />
+    </svg>
+  )
+}
+
+export function IconJuggle() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true" data-icon="juggle">
+      <circle cx="32" cy="32" r="24" fill="#FFF7ED" stroke="#EA580C" strokeWidth="4" />
+      <path
+        fill="#EA580C"
+        d="M32 16.5 38.8 21.4 36.2 29.4H27.8L25.2 21.4Z"
+      />
+      <path
+        fill="none"
+        stroke="#EA580C"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+        d="M32 16.5 38.8 21.4 46.8 20.2 50.6 28.2 45.4 34.6 36.2 29.4M32 16.5 25.2 21.4 17.2 20.2 13.4 28.2 18.6 34.6 27.8 29.4M18.6 34.6 22.4 43.8 32 47.5 41.6 43.8 45.4 34.6M22.4 43.8 20.2 52.2M41.6 43.8 43.8 52.2M32 47.5V56"
+      />
     </svg>
   )
 }
@@ -117,7 +149,7 @@ export function IconEnglish() {
 
 export function IconEnglishDaily() {
   return (
-    <svg width="23" height="23" viewBox="0 0 64 64" aria-hidden="true" data-icon="english_daily">
+    <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true" data-icon="english_daily">
       <rect x="6" y="6" width="43" height="49" rx="7" fill="#303956" transform="rotate(-10 27.5 30.5)" />
       <g transform="rotate(6 37 35)">
         <rect x="15" y="10" width="44" height="49" rx="7" fill="#EFF6FF" />
@@ -137,7 +169,7 @@ export function IconEnglishDaily() {
 
 export function IconReading() {
   return (
-    <svg width="23" height="23" viewBox="0 0 64 64" aria-hidden="true" data-icon="reading">
+    <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true" data-icon="reading">
       <path
         fill="#15803D"
         d="M3 15Q3 11 7 9Q19 3 32 10Q45 3 57 9Q61 11 61 15V49Q61 53 57 52Q45 49 36 54Q32 57 28 54Q19 49 7 52Q3 53 3 49Z"

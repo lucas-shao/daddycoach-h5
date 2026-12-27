@@ -59,10 +59,10 @@ describe('H5 日报收紧与按天留言', () => {
     expect(screen.queryByText('完成时间')).not.toBeInTheDocument()
     expect(screen.queryByText('已完成 1/1 项')).not.toBeInTheDocument()
     expect(screen.getByText('今日记录')).toBeInTheDocument()
-    expect(screen.getByText(/计划 跳绳 · 已完成/)).toBeInTheDocument()
+    expect(screen.getByText('✓ 计划 1/1')).toBeInTheDocument()
     expect(screen.queryByText('兴趣与运动')).not.toBeInTheDocument()
-    expect(screen.getByText('跳绳 86 个')).toBeInTheDocument()
-    expect(screen.getByText('跳绳 120 个')).toBeInTheDocument()
+    expect(screen.getByText('86 个')).toBeInTheDocument()
+    expect(screen.getByText('120 个')).toBeInTheDocument()
   })
 
   it('P0-5/P0-6 空的她想告诉你和今日关注整块隐藏', async () => {
@@ -74,12 +74,11 @@ describe('H5 日报收紧与按天留言', () => {
     expect(screen.queryByText('今天暂无额外关注建议。')).not.toBeInTheDocument()
   })
 
-  it('P0-7 本周计划是细周历，右侧箭头进入周详情', async () => {
-    const user = userEvent.setup()
+  it('P0-7 日报页移除本周计划横条，周详情路由仍可打开', async () => {
     await loginAndRender('/report')
-    expect(await screen.findByText('本周计划')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '查看本周计划' }))
-    expect(await screen.findByText('休息日')).toBeInTheDocument()
+    expect(await screen.findByText('今日记录')).toBeInTheDocument()
+    expect(screen.queryByText('本周计划')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '查看本周计划' })).not.toBeInTheDocument()
   })
 
   it('P0-8/P0-9/P0-11 没有明天送达或语音控件，按钮绑定当前日期', async () => {

@@ -214,10 +214,11 @@ describe('真实后端日报扁平计划明细', () => {
 
     renderApp('/report/2026-12-26')
     expect(await screen.findByText('12 月 26 日')).toBeInTheDocument()
-    expect(screen.getByText(/计划 \d+\/\d+/)).toHaveTextContent('2/2')
-    expect(screen.getByText(/计划 英语 · 已完成 · 阅读 · 已完成/)).toBeInTheDocument()
-    expect(screen.getByText('英语 20 分钟')).toBeInTheDocument()
-    expect(screen.getByText('阅读 30 分钟')).toBeInTheDocument()
+    expect(screen.getByText('✓ 计划 2/2')).toBeInTheDocument()
+    expect(screen.getByText('英语')).toBeInTheDocument()
+    expect(screen.getByText('20 分钟')).toBeInTheDocument()
+    expect(screen.getByText('阅读')).toBeInTheDocument()
+    expect(screen.getByText('30 分钟')).toBeInTheDocument()
     expectNoLegacyPlanCopy()
     expect(screen.queryByText('数学与今日挑战')).not.toBeInTheDocument()
     expect(screen.queryByText('英文跟读')).not.toBeInTheDocument()
@@ -261,8 +262,8 @@ describe('真实后端日报扁平计划明细', () => {
     expect(report.planTotal).toBe(2)
 
     renderApp('/report/2026-12-26')
-    expect(await screen.findByText(/计划 英语 · 已完成 · 阅读 · 已完成/)).toBeInTheDocument()
-    expect(screen.getByText('阅读 30 分钟')).toBeInTheDocument()
+    expect(await screen.findByText('✓ 计划 2/2')).toBeInTheDocument()
+    expect(screen.getByText('30 分钟')).toBeInTheDocument()
     expectNoLegacyPlanCopy()
   })
 
@@ -309,9 +310,9 @@ describe('真实后端日报扁平计划明细', () => {
 
     renderApp('/report/2026-12-25')
     expect(await screen.findByText('12 月 25 日')).toBeInTheDocument()
-    expect(screen.getByText(/计划 \d+\/\d+/)).toHaveTextContent('1/1')
-    expect(screen.getByText(/跳绳 86 个/)).toBeInTheDocument()
-    expect(screen.getByText(/计划 跳绳 · 已完成/)).toBeInTheDocument()
+    expect(screen.getByText('✓ 计划 1/1')).toBeInTheDocument()
+    expect(screen.getByText('86 个')).toBeInTheDocument()
+    expect(screen.getAllByText('跳绳').length).toBeGreaterThan(0)
     expectNoLegacyPlanCopy()
   })
 
@@ -347,8 +348,11 @@ describe('真实后端日报扁平计划明细', () => {
     expect(report.planTotal).toBe(3)
 
     renderApp('/report/2026-12-26')
-    expect(await screen.findByText(/计划 跳绳 · 已完成 · 舞蹈 · 待完成 · 颠球 · 待完成/)).toBeInTheDocument()
-    expect(screen.getByText(/计划 1\/3/)).toBeInTheDocument()
+    expect(await screen.findByText('计划 1/3')).toBeInTheDocument()
+    expect(screen.getByText('跳绳')).toBeInTheDocument()
+    expect(screen.getByText('舞蹈')).toBeInTheDocument()
+    expect(screen.getByText('颠球')).toBeInTheDocument()
+    expect(screen.getAllByText('未完成').length).toBeGreaterThanOrEqual(2)
     expectNoLegacyPlanCopy()
   })
 
@@ -382,10 +386,9 @@ describe('真实后端日报扁平计划明细', () => {
     expect(report.planTotal).toBe(2)
 
     renderApp('/report/2026-12-26')
-    expect(await screen.findByText(/计划 \d+\/\d+/)).toBeInTheDocument()
-    expect(screen.getByText(/计划 \d+\/\d+/)).toHaveTextContent('2/2')
-    expect(screen.getByText('英语 20 分钟')).toBeInTheDocument()
-    expect(screen.getByText('阅读 30 分钟')).toBeInTheDocument()
+    expect(await screen.findByText('✓ 计划 2/2')).toBeInTheDocument()
+    expect(screen.getByText('20 分钟')).toBeInTheDocument()
+    expect(screen.getByText('30 分钟')).toBeInTheDocument()
     expect(screen.queryByText('数学')).not.toBeInTheDocument()
     expect(screen.queryByText('英文')).not.toBeInTheDocument()
     expect(screen.queryByText('钢琴')).not.toBeInTheDocument()
@@ -405,10 +408,10 @@ describe('真实后端日报扁平计划明细', () => {
 
     renderApp('/report/2026-12-26')
     expect(await screen.findByText('12 月 26 日')).toBeInTheDocument()
-    expect(screen.getByText(/计划 \d+\/\d+/)).toHaveTextContent('2/2')
+    expect(screen.getByText('✓ 计划 2/2')).toBeInTheDocument()
     expect(screen.getByText('计划明细暂不可用')).toBeInTheDocument()
-    expect(screen.getByText('英语 20 分钟')).toBeInTheDocument()
-    expect(screen.getByText('阅读 30 分钟')).toBeInTheDocument()
+    expect(screen.getByText('20 分钟')).toBeInTheDocument()
+    expect(screen.getByText('30 分钟')).toBeInTheDocument()
     expect(screen.queryByText('今天休息')).not.toBeInTheDocument()
     expectNoLegacyPlanCopy()
     expect(screen.queryByText('数学与今日挑战')).not.toBeInTheDocument()
@@ -449,7 +452,7 @@ describe('真实后端日报扁平计划明细', () => {
     expect(report.planTotal).toBe(2)
 
     renderApp('/report/2026-12-26')
-    expect(await screen.findByText(/计划 \d+\/\d+/)).toHaveTextContent('2/2')
+    expect(await screen.findByText('✓ 计划 2/2')).toBeInTheDocument()
     expect(screen.getByText('计划明细暂不可用')).toBeInTheDocument()
     expect(screen.queryByText('今天休息')).not.toBeInTheDocument()
   })
@@ -478,7 +481,7 @@ describe('真实后端日报扁平计划明细', () => {
 
     renderApp('/report/2026-12-26')
     expect(await screen.findByText('12 月 26 日')).toBeInTheDocument()
-    expect(screen.getByText(/计划 \d+\/\d+/)).toHaveTextContent('0/0')
+    expect(screen.getByText(/连续打卡 \d+ 天 · 计划 0\/0/)).toBeInTheDocument()
     expect(screen.queryByText('计划明细暂不可用')).not.toBeInTheDocument()
   })
 
@@ -503,14 +506,14 @@ describe('真实后端日报扁平计划明细', () => {
     })
     renderApp('/report/2026-12-26')
     expect(await screen.findByText('12 月 26 日')).toBeInTheDocument()
-    expect(screen.getByText('英语 20 分钟')).toBeInTheDocument()
+    expect(screen.getByText('20 分钟')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '前一天' }))
     expect(await screen.findByText('12 月 25 日')).toBeInTheDocument()
-    expect(screen.getByText('跳绳 86 个')).toBeInTheDocument()
-    expect(screen.getByText(/计划 \d+\/\d+/)).toHaveTextContent('1/1')
+    expect(screen.getByText('86 个')).toBeInTheDocument()
+    expect(screen.getByText('✓ 计划 1/1')).toBeInTheDocument()
     expect(screen.queryByText('12 月 26 日')).not.toBeInTheDocument()
-    expect(screen.queryByText('英语 20 分钟')).not.toBeInTheDocument()
+    expect(screen.queryByText('20 分钟')).not.toBeInTheDocument()
   })
 
   it('迟到的低 sourceVersion 日报不会覆盖更新快照', async () => {
@@ -556,9 +559,9 @@ describe('真实后端日报扁平计划明细', () => {
       },
     })
     renderApp('/report/2026-12-24')
-    expect(await screen.findByText('英语 20 分钟')).toBeInTheDocument()
-    expect(screen.getByText('英语 20 分钟')).toBeInTheDocument()
-    expect(screen.getByText('阅读 30 分钟')).toBeInTheDocument()
+    expect(await screen.findByText('20 分钟')).toBeInTheDocument()
+    expect(screen.getByText('英语')).toBeInTheDocument()
+    expect(screen.getByText('30 分钟')).toBeInTheDocument()
     expect(screen.queryByText('数学与今日挑战')).not.toBeInTheDocument()
     expect(screen.queryByText('英文跟读')).not.toBeInTheDocument()
     expect(screen.queryByText(/开始跟读|继续学习|今日挑战/)).not.toBeInTheDocument()

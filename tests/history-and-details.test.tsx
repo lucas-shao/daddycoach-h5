@@ -45,15 +45,20 @@ describe('历史切日与二级详情', () => {
     expect(screen.getByRole('button', { name: '给 12 月 22 日留句话' })).toBeInTheDocument()
   })
 
-  it('点击日期条可跳到对应日报，本周计划可进入详情', async () => {
-    const user = userEvent.setup()
+  it('日报页不再展示本周计划横条，周计划详情仍可直达并切日', async () => {
     await loginAndRender('/report')
-    expect(await screen.findByText('本周计划')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '查看本周计划' }))
+    expect(await screen.findByText('今日记录')).toBeInTheDocument()
+    expect(screen.queryByText('本周计划')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '查看本周计划' })).not.toBeInTheDocument()
+  })
+
+  it('周计划详情页仍可进入并切到对应日报', async () => {
+    const user = userEvent.setup()
+    await loginAndRender('/report/2026-12-23/week')
     expect(await screen.findByText('休息日')).toBeInTheDocument()
-    expect(screen.getByText('未排期')).toBeInTheDocument()
     expect(screen.getAllByText('钢琴').length).toBeGreaterThan(0)
     expect(screen.getAllByText('舞蹈').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('颠球').length).toBeGreaterThan(0)
     expect(screen.queryByText('必打卡')).not.toBeInTheDocument()
     expect(screen.queryByText('选择池')).not.toBeInTheDocument()
     expect(screen.queryByText('选做')).not.toBeInTheDocument()
