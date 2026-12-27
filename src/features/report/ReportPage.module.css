@@ -147,6 +147,12 @@
   font-size: var(--title);
 }
 
+.card h2 svg,
+.detailHead h2 svg {
+  display: block;
+  flex: 0 0 auto;
+}
+
 .card p {
   margin-top: 7px;
   line-height: 1.6;
@@ -567,12 +573,6 @@
   border-top: 1px solid #edeae4;
   margin-top: 9px;
   padding-top: 9px;
-}
-
-.focus {
-  margin: 8px 0 0;
-  padding-left: 18px;
-  line-height: 1.6;
 }
 
 .retry {

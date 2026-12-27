@@ -14,13 +14,12 @@ import { DadNoteCard } from '../note/DadNoteCard'
 import { VoiceBar } from './VoiceBar'
 import { TodayRecordsCard } from './TodayRecordsCard'
 import {
-  IconBulb,
   IconChevronLeft,
   IconChevronRight,
   IconEnglish,
   IconMail,
   IconMath,
-  IconMic,
+  IconMessage,
 } from './icons'
 import styles from './ReportPage.module.css'
 import type { DailyReport } from '../../api/types'
@@ -142,7 +141,7 @@ export function ReportPage() {
       : report.incompleteReasons.map((reason) => (
           <section key={reason.id} className={`${styles.card} ${styles.voice}`}>
             <h2 className={styles.orange}>
-              <IconMic /> 她想告诉你 <span className={`${styles.tag} ${styles.mint}`}>{reason.statusLabel}</span>
+              <IconMessage /> 她想告诉你 <span className={`${styles.tag} ${styles.mint}`}>{reason.statusLabel}</span>
             </h2>
             <p className={styles.mutedSmall}>
               {reason.time} · {reason.itemName} · 已说明原因
@@ -284,20 +283,6 @@ export function ReportPage() {
       </section>
     ) : null
 
-  const focusCard =
-    report.focusTips.length > 0 ? (
-      <section className={styles.card}>
-        <h2 className={styles.orange}>
-          <IconBulb /> 今日关注
-        </h2>
-        <ul className={styles.focus}>
-          {report.focusTips.slice(0, 2).map((tip) => (
-            <li key={tip}>{tip}</li>
-          ))}
-        </ul>
-      </section>
-    ) : null
-
   return (
     <div className={`${styles.page} ${commented ? styles.pageCommented : ''}`}>
       <Shell avatar={avatar} syncedAt={report.syncedAt}>
@@ -312,7 +297,6 @@ export function ReportPage() {
         {reasonCards}
         {learningCards}
         {englishCards}
-        {focusCard}
         {commented && note ? (
           <DadNoteCard note={note} avatar={avatar} onEdit={() => setComposer({ date, mode: 'edit' })} />
         ) : null}

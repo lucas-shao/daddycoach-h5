@@ -58,6 +58,8 @@ async function renderReason(reason: IncompleteReasonDto) {
   renderApp('/report')
   expect(await screen.findByText('她想告诉你')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '回应她' })).toBeInTheDocument()
+  expect(document.querySelector('[data-icon="message"]')).not.toBeNull()
+  expect(screen.queryByText('今日关注')).not.toBeInTheDocument()
 }
 
 function expectNoEmptyQuotes() {
