@@ -5,6 +5,7 @@ import { session } from '../../api/session'
 import { ApiError } from '../../api/errors'
 import { sanitizeReturnPath } from '../../app/safeRedirect'
 import { shouldUseMock, mockPassphrase } from '../../api/mockMode'
+import { DEFAULT_DAD_AVATAR } from '../../api/types'
 import styles from './LoginPage.module.css'
 
 export function LoginPage() {
@@ -69,7 +70,7 @@ export function LoginPage() {
   return (
     <main className={styles.page}>
       <section className={styles.card}>
-        <img className={styles.avatar} src="/dad.svg" alt="" width={56} height={56} />
+        <img className={styles.avatar} src={DEFAULT_DAD_AVATAR} alt="" width={56} height={56} />
         <h1>daddycoach.me</h1>
         <p className={styles.lead}>请输入家庭口令，查看今日总结。</p>
         <form onSubmit={onSubmit}>

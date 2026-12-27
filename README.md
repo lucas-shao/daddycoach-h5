@@ -74,7 +74,7 @@ npm run preview
 - 语音 `POST /dad-notes/{date}/audio`，支持 200 同步与 202 轮询 `GET /jobs/{id}`
 - 设置页设备、配对码、隐私确认与家庭数据清空
 
-留言绑定当前查看的日报日期 `reportDate`，今天和历史日期都可写纯文字。H5 调用 `PUT /dad-notes/{reportDate}` 时发送 `content`、`version`（首次为 0）、`keepAudio: true` 与 `Idempotency-Key`，保存文字时保留该日已有语音。界面不提供录音、播放、删除或「今天 / 明天」送达切换。留言时间优先读取 `savedAt`，并按 UTC+8 显示为 `M月D日 HH:mm`。爸爸头像缺失时兜底 `/dad.svg`。
+留言绑定当前查看的日报日期 `reportDate`，今天和历史日期都可写纯文字。H5 调用 `PUT /dad-notes/{reportDate}` 时发送 `content`、`version`（首次为 0）、`keepAudio: true` 与 `Idempotency-Key`，保存文字时保留该日已有语音。界面不提供录音、播放、删除或「今天 / 明天」送达切换。留言时间优先读取 `savedAt`，并按 UTC+8 显示为 `M月D日 HH:mm`。爸爸头像缺失时兜底 `/dad-avatar.png`。
 
 ## 脚本
 

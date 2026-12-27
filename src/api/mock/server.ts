@@ -567,12 +567,12 @@ export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): P
     const id = decodeURIComponent(playbackMatch[1] ?? '')
     const stored = state.audio.get(id)
     if (!stored && id !== 'dad-avatar') return fail(403, 'MEDIA_NOT_ACCESSIBLE', '这段录音暂时无法播放')
-    const url = id === 'dad-avatar' ? '/dad.svg' : `/api/v1/media/${encodeURIComponent(id)}/content?ticket=mock`
+    const url = id === 'dad-avatar' ? '/dad-avatar.png' : `/api/v1/media/${encodeURIComponent(id)}/content?ticket=mock`
     return ok({
       url,
       audioUrl: url,
       expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
-      mediaType: id === 'dad-avatar' ? 'image/svg+xml' : 'audio/wav',
+      mediaType: id === 'dad-avatar' ? 'image/png' : 'audio/wav',
       durationSec: stored?.durationSec ?? null,
     })
   }
