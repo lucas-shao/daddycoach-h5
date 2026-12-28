@@ -13,10 +13,9 @@ export function DadAvatar({
   className?: string
 }) {
   return (
-    <picture>
+    <picture className={className}>
       <source srcSet={DAD_AVATAR_WEBP} type="image/webp" />
       <img
-        className={className}
         src={DAD_AVATAR_PNG}
         alt=""
         width={size}

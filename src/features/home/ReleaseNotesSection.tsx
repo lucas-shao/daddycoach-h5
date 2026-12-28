@@ -55,13 +55,10 @@ export function ReleaseNotesSection({ notes }: { notes: readonly ReleaseNote[] }
                       }))
                     }
                   >
-                    <span className={styles.releaseMeta}>
-                      <span className={styles.releaseMetaRow}>
-                        <span className={styles.versionBadge}>{note.version}</span>
-                        {isLatest ? <span className={styles.latestBadge}>最新版本</span> : null}
-                        <span className={styles.releaseDate}>{note.date}</span>
-                      </span>
-                      <span className={styles.releaseTitle}>{note.title}</span>
+                    <span className={styles.releaseMetaRow}>
+                      <span className={styles.versionBadge}>{note.version}</span>
+                      {isLatest ? <span className={styles.latestBadge}>最新版本</span> : null}
+                      <span className={styles.releaseDate}>{note.date}</span>
                     </span>
                     <span className={styles.releaseAction}>
                       <span className={styles.releaseActionText}>{isOpen ? '收起全文' : '展开全文'}</span>
@@ -69,6 +66,7 @@ export function ReleaseNotesSection({ notes }: { notes: readonly ReleaseNote[] }
                         <IconChevronDown />
                       </span>
                     </span>
+                    <span className={styles.releaseTitle}>{note.title}</span>
                   </button>
                   <div
                     id={bodyId(note.version)}

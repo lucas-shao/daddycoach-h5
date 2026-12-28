@@ -343,35 +343,39 @@ export function HomePage({ releaseNotes = RELEASE_NOTES }: { releaseNotes?: read
         <ReleaseNotesSection notes={releaseNotes} />
 
         <section id="about" className={`${styles.section} ${styles.proseSection}`} aria-labelledby="about-title">
-          <div className={`${styles.proseContainer} ${styles.aboutCard}`}>
-            <DadAvatar className={styles.aboutAvatar} size={72} lazy />
-            <h2 id="about-title" className={styles.aboutTitle}>
-              关于作者
-            </h2>
-            <div className={styles.aboutBody}>
-              {ABOUT_PARAS.map((para) => (
-                <p key={para}>{para}</p>
-              ))}
-              <p className={styles.aboutSign}>—— 卢卡斯少</p>
-              <a
-                className={styles.blogLink}
-                href="https://lucasshao.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="访问卢卡斯少的个人博客，在新窗口打开"
-              >
-                去我的博客看看 <span aria-hidden="true">↗</span>
-              </a>
+          <div className={styles.proseContainer}>
+            <div className={styles.aboutCard}>
+              <DadAvatar className={styles.aboutAvatar} size={72} lazy />
+              <h2 id="about-title" className={styles.aboutTitle}>
+                关于作者
+              </h2>
+              <div className={styles.aboutBody}>
+                {ABOUT_PARAS.map((para) => (
+                  <p key={para}>{para}</p>
+                ))}
+                <p className={styles.aboutSign}>—— 卢卡斯少</p>
+                <a
+                  className={styles.blogLink}
+                  href="https://lucasshao.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="访问卢卡斯少的个人博客，在新窗口打开"
+                >
+                  去我的博客看看 <span aria-hidden="true">↗</span>
+                </a>
+              </div>
             </div>
           </div>
         </section>
 
-        <section className={`${styles.homeContainer} ${styles.bottomCta}`}>
-          <h2>今天，也给孩子留一句鼓励吧</h2>
-          <p>{loggedIn ? '回到工作台，看看孩子今天的小进步。' : '登录家长端，看看孩子今天完成了哪些事。'}</p>
-          <Link to={ctaTo} className={styles.primaryCta}>
-            {ctaLabel}
-          </Link>
+        <section className={`${styles.homeContainer} ${styles.bottomCtaSection}`}>
+          <div className={styles.bottomCta}>
+            <h2>今天，也给孩子留一句鼓励吧</h2>
+            <p>{loggedIn ? '回到工作台，看看孩子今天的小进步。' : '登录家长端，看看孩子今天完成了哪些事。'}</p>
+            <Link to={ctaTo} className={styles.primaryCta}>
+              {ctaLabel}
+            </Link>
+          </div>
         </section>
       </main>
 
