@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchDadNote, fetchReport } from '../../api/resources'
 import { addCalendarDays, formatDateLabel, formatSyncLabel, isIsoDate, weekdayShortLabel } from '../../api/dates'
@@ -345,7 +345,9 @@ function Shell({
     <>
       <header className={styles.header}>
         <img src={avatar} alt="" width={36} height={36} />
-        <b>daddycoach.me</b>
+        <Link to="/" className={styles.brandLink} aria-label="返回 DaddyCoach 主页">
+          daddycoach.me
+        </Link>
         <small>{syncedAt ? formatSyncLabel(syncedAt) : ''}</small>
       </header>
       <main className={styles.main}>{children}</main>

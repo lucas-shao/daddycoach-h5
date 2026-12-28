@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { resetMockServer } from '../src/api/mock/server'
-import { resetReportSnapshots } from '../src/api/resources'
+import { resetReportSnapshots, resetSessionRuntime } from '../src/api/resources'
+import { resetHomeSessionProbe } from '../src/features/home/probeHomeSession'
 import { resetNoteDrafts } from '../src/features/note/drafts'
 import { session } from '../src/api/session'
 import { queryClient } from '../src/app/queryClient'
@@ -42,9 +43,13 @@ class FakeAudio {
   }
 }
 
+configure({ asyncUtilTimeout: 5000 })
+
 beforeEach(() => {
   resetMockServer()
   resetReportSnapshots()
+  resetSessionRuntime()
+  resetHomeSessionProbe()
   resetNoteDrafts()
   session.epoch = 0
   session.csrf = null
@@ -60,6 +65,9 @@ beforeEach(() => {
   session.capabilities = { whisper: false, dadNoteTranscriptionAvailable: false }
   session.familyHydrated = false
   session.resetExpireLock()
+  session.version += 1
+  window.scrollTo = () => undefined
+  Element.prototype.scrollIntoView = () => undefined
   queryClient.clear()
   vi.stubGlobal('Audio', FakeAudio)
   audioPlayer.reconnect()

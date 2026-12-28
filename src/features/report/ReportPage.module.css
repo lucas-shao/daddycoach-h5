@@ -30,6 +30,38 @@
   font-size: var(--caption);
 }
 
+.brandLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 8px;
+  transition: color 140ms ease, opacity 140ms ease;
+}
+
+.brandLink::after {
+  content: '';
+  position: absolute;
+  inset: -11px -8px;
+}
+
+@media (hover: hover) {
+  .brandLink:hover {
+    color: var(--dad-ink);
+  }
+}
+
+.brandLink:active {
+  opacity: 0.72;
+}
+
+.brandLink:focus-visible {
+  outline: 2px solid var(--dad);
+  outline-offset: 4px;
+}
+
 .main {
   width: 100%;
   padding: 0 16px 32px;
